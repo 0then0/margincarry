@@ -86,9 +86,6 @@ select {
 button {
   cursor: pointer;
 }
-button:hover:enabled {
-  border-color: var(--accent);
-}
 button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -212,6 +209,9 @@ blockquote {
 }
 .preview-head button {
   font-size: 12px;
+}
+button:hover:enabled {
+  border-color: var(--accent);
 }
 .context {
   white-space: pre-wrap;
