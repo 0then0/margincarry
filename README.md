@@ -8,13 +8,13 @@
 
 MarginCarry is a Zotero plugin that carries your highlights and underlines from one PDF revision to the next. When a paper gets a second version, you compare each original passage with its proposed new location, choose what to keep, and confirm the write. The result is an ordinary Zotero annotation that keeps its comment, color, and tags.
 
-Nothing is written until you confirm. Your original annotations and PDF files are never changed, and every transfer can be undone.
+Nothing is written until you confirm. The original annotations and PDF files stay intact. Undo moves unchanged transfer copies to the Zotero Trash when permissions allow.
 
 ![The MarginCarry transfer window comparing an original highlight with its proposed location in a new PDF revision](docs/images/review.png)
 
 ## Features
 
-- Transfers native highlights and underlines between two PDFs in your personal Zotero library, including a preprint and published article saved as separate items.
+- Transfers native highlights and underlines between two PDFs in one personal or group library, including a preprint and published article saved as separate items.
 - Shows the original and the proposed location on the actual PDF pages, and opens either in the Zotero reader. A passage that runs over a page break is shown, opened, and transferred as one annotation on its two pages.
 - Shows possible word breaks introduced or removed during layout changes. Review the indicated hyphen and choose the exact location before accepting.
 - Matches text exactly: only Unicode normalization and whitespace differences are tolerated, so a changed number or a negated sentence is never moved silently.
@@ -26,12 +26,14 @@ Nothing is written until you confirm. Your original annotations and PDF files ar
 ## Requirements
 
 - Zotero **10.0.5 or a later 10.0.x release** on desktop.
-- Two locally available PDF attachments of bibliographic items in the same writable personal library.
+- Two locally available PDF attachments of bibliographic items in one Zotero library. The current user must be able to annotate the target PDF in Zotero's reader. For stored files in a group, this requires both Library Editing and File Editing access. [Zotero group permissions](https://www.zotero.org/support/groups)
 - A text layer in the new PDF. Scanned PDFs without text are reported as such; there is no OCR.
 
 MarginCarry has been tested on macOS only. Windows and Linux have not been verified. See [Validation](docs/validation.md) for exactly what has been checked.
 
 ## Install and update
+
+Group transfers are available in builds from source. The published v0.7.0 XPI supports transfers in the personal library.
 
 1. Download `margincarry-0.7.0.xpi` and its SHA-256 file from the [latest release](https://github.com/0then0/margincarry/releases/latest), or build it yourself (see [Development](docs/development.md)).
 2. In Zotero, open **Tools → Plugins**, click the gear menu, choose **Install Plugin From File…**, and select the XPI.
@@ -48,13 +50,13 @@ The menu and the window follow Zotero's language. Other languages fall back to E
 ## Transfer annotations
 
 1. Select both PDF attachments in Zotero. If both belong to one item, you can also select that item.
-2. Open **Tools → MarginCarry: transfer PDF annotations…**. Check the item title and file name under **Old PDF** and **New PDF**. If both are the same, MarginCarry shows each item's type and attachment key. Use the swap button to reverse the direction.
+2. Open **Tools → MarginCarry: transfer PDF annotations…**. Check the item title and file name under **Old PDF** and **New PDF**. If both are the same, MarginCarry shows each item's type and attachment key. For a group transfer, check the group name under **New PDF**. Use the swap button to reverse the direction.
 3. Click **Find proposals**. Every annotation of the old PDF gets an outcome. You can cancel at any time before writing.
 4. Select an annotation in the list and compare the two previews, the quoted text, and the surrounding context. Use the reader buttons to look at either location in context.
 5. Click **Accept proposal** to add it to the set, or **Skip**. When a quote has several possible locations you must choose one yourself.
 6. **Select unique proposals** accepts every proposal that has exactly one well-founded location. Review the set it builds before you continue.
-7. Check the list under **Selected to write**, click **Apply selected**, and confirm. For PDFs attached to different items, the confirmation names the source and target items and files. MarginCarry creates copies only in the target PDF and keeps both records, their attachments, and the source annotations in place. If either PDF was moved to another item after analysis, check the pair and run analysis again.
-8. **Undo last transfer** moves only that transfer's copies to the Zotero Trash. The copies also disappear from an open reader. [Screenshot after Undo](docs/images/undo.png).
+7. Check the list under **Selected to write**, click **Apply selected**, and confirm. The confirmation names both attachments for group transfers and transfers between different items. For a group transfer it also names the group, and Zotero attributes the copies to the current user. MarginCarry keeps both records, their attachments, and the source annotations in place. A moved attachment or lost write access stops the transfer before it creates copies.
+8. **Undo last transfer** moves only that transfer's copies to the Zotero Trash. The copies also disappear from an open reader. If write access has changed or any copy was edited, moved, or deleted, Undo stops and keeps the journal entry. [Screenshot after Undo](docs/images/undo.png)
 
 Copies receive new annotation keys. Existing links in Zotero notes keep opening the original annotations.
 
@@ -90,7 +92,7 @@ The plugin stores one file, `margincarry/transfers.json`, in Zotero's data direc
 ## Limitations
 
 - Only native highlights and underlines on one page or on two adjacent pages are transferred. A header, footer, or page number between parts can prevent transfer. Word breaks at page edges require continuous reader order and manual confirmation. Ink, image, and note annotations, and selections longer than two adjacent pages, are outside this workflow.
-- Transfers cover two selected local PDFs within one personal library. Group libraries, transfers between libraries, and automatic version discovery are outside this workflow.
+- Transfers between libraries and automatic version discovery are outside this workflow. The note-copy command works in the personal library.
 - Matching is exact. There is no fuzzy matching, no translation, and no OCR. A rewritten sentence is reported as not found rather than guessed.
 - The plugin uses internal Zotero reader APIs, so a future Zotero release can require an update. The manifest accepts Zotero 10.0.x only.
 - Very large pages may not preview; open the location in the reader instead.

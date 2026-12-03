@@ -191,6 +191,12 @@ Verify both Language choices, including error text and confirmation prompts. Whi
 
 [Validation](validation.md) distinguishes native API and UI evidence. API calls alone do not prove that a person could complete the interface workflow.
 
+### Group transfer verification
+
+Use an isolated Zotero profile with a test group and an ordinary member who can edit items and files. Download two PDF revisions attached to separate items in the group. Transfer a highlight and an underline through the review dialog, checking the two attachments and group name in the confirmation. Reopen the target in Zotero's reader and check both positions and the current user's authorship. Reanalyze the same pair to check repeat protection, then undo and check that the source marks remain.
+
+Run a separate review, then have the test group admin restrict Library Editing to admins. Sync the member's test profile until Zotero marks the group read-only while the PDFs remain local. Apply must report the permission change and leave the target annotations and journal intact.
+
 ## Reproducing the published v0.1.0 native validation
 
 The [October 7 report](native-v010-validation.md) identifies the published XPI by hash and separates reader UI, native API, and print-renderer evidence. Its artifacts are in `validation/native-v010/`; do not overwrite them during reproduction. No dependency installation is needed with the existing project environment.

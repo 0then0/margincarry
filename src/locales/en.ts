@@ -51,7 +51,7 @@ export const ui = {
   ready:
     'Choose the transfer direction and start analysis. No annotations are written automatically.',
   choosePair:
-    'Close this window and select two PDF attachments in your personal library, or one item with multiple PDFs.',
+    'Close this window and select two PDF attachments from one library, or one item with multiple PDFs.',
   uniqueSelected: 'Unique proposals selected. Review the set before applying.',
   undoConfirm:
     'Undo the last transfer? Only its copies will move to Trash. Edited copies cause an undo conflict.',
@@ -113,6 +113,9 @@ export const ui = {
     'Apply {count} selected transfers to “{title}”? Original annotations remain available. New copies receive new links.',
   applyConfirmBetweenItems:
     'Copy the selection ({count}) to a different Zotero item?\n\nSource PDF\n{source}\n\nTarget PDF\n{target}',
+  groupLibrary: 'Group “{group}”',
+  applyConfirmInGroup:
+    'Copy the selected annotations ({count}) in the group “{group}”?\n\nSource PDF\n{source}\n\nTarget PDF\n{target}',
   crossItemNoteCopy:
     'After transferring annotations, select a child note of the source item and use the MarginCarry note copy command in Tools.',
   writing: 'Checking changes and writing…',
@@ -183,9 +186,12 @@ export const messages = [
   'Documents or annotations changed during application. The operation was rolled back.',
   'Copies were committed, but the final journal update failed. Reopen MarginCarry to recover the journal; do not reapply.',
   'No completed transfer to undo.',
-  'Choose local PDFs attached to items in your writable personal library.',
+  'Choose local PDFs attached to items in a personal or group library.',
   'The PDF is not locally available. Download it first.',
   'The source and target must be different attachments.',
+  'The source and target PDFs must be in the same Zotero library.',
+  'You do not have permission to write annotations in the target PDF.',
+  'Undo requires permission to edit the copied annotations in the target PDF.',
   'PDF reader initialization timed out. Open the PDF and retry.',
   'Zotero could not open the PDF reader.',
   'This Zotero reader does not expose the verified PDF adapter API.',
@@ -194,7 +200,6 @@ export const messages = [
   'Page too large for a safe preview. Open its reader position instead.',
   'Copies are in Trash, but an open reader could not refresh. Reopen the PDF and MarginCarry to recover the operation journal.',
   'Generated key already exists.',
-  'Created annotation no longer exists.',
   'Undo requires an active operation transaction.',
   'Transfer journal has an unsupported format.',
 ] as const;

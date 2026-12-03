@@ -7,9 +7,12 @@ function fixture(failRefresh = false) {
   const item = {
     key: 'OWNED001',
     parentID: 15,
+    parentItem: { libraryID: 1, isEditable: () => true, reload: async () => {} },
     deleted: false,
     isAnnotation: () => true,
     isAttachment: () => false,
+    isEditable: () => true,
+    async loadPrimaryData() {},
     async save() {
       events.push('save');
     },
@@ -30,10 +33,12 @@ function fixture(failRefresh = false) {
     PathUtils: { join: (...parts: string[]) => parts.join('/') },
     Zotero: {
       DataDirectory: { dir: '/disposable' },
+      Libraries: { get: () => ({ editable: true }) },
       Items: { getByLibraryAndKey: () => item },
       Reader: { _readers: [reader(15), reader(99), reader(15, true)] },
       logError: () => events.push('log'),
       DB: {
+        addCurrentCallback() {},
         async executeTransaction<T>(work: () => Promise<T>) {
           const wasDeleted = item.deleted;
           try {
@@ -49,21 +54,23 @@ function fixture(failRefresh = false) {
       },
     },
   });
-  return { adapter: new ZoteroAdapter(), item, events };
+  const adapter = new ZoteroAdapter();
+  const copy = { key: item.key, sourceKey: 'SOURCE01', fingerprint: JSON.stringify(item.toJSON()) };
+  return { adapter, item, events, trash: () => adapter.trash(1, copy) };
 }
 
 test('soft undo hides only owned keys in matching readers after database commit', async () => {
-  const { adapter, item, events } = fixture();
-  await adapter.transaction(() => adapter.trash(1, 'OWNED001'));
+  const { adapter, item, events, trash } = fixture();
+  await adapter.transaction(trash);
   assert.equal(item.deleted, true);
   assert.deepEqual(events, ['save', 'commit', 'hide:15:OWNED001']);
 });
 
 test('failed undo transaction leaves reader annotations visible', async () => {
-  const { adapter, item, events } = fixture();
+  const { adapter, item, events, trash } = fixture();
   await assert.rejects(
     adapter.transaction(async () => {
-      await adapter.trash(1, 'OWNED001');
+      await trash();
       throw new Error('Journal failed');
     }),
     /Journal failed/,
@@ -73,11 +80,8 @@ test('failed undo transaction leaves reader annotations visible', async () => {
 });
 
 test('reader refresh failure reports committed Trash state instead of complete success', async () => {
-  const { adapter, item, events } = fixture(true);
-  await assert.rejects(
-    adapter.transaction(() => adapter.trash(1, 'OWNED001')),
-    /Copies are in Trash/,
-  );
+  const { adapter, item, events, trash } = fixture(true);
+  await assert.rejects(adapter.transaction(trash), /Copies are in Trash/);
   assert.equal(item.deleted, true);
   assert.deepEqual(events, ['save', 'commit', 'hide:15:OWNED001', 'log']);
 });

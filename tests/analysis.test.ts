@@ -34,6 +34,7 @@ test('the Zotero adapter opens explicitly selected PDFs from two personal items 
     parentID,
     attachmentFilename: filename,
     isPDFAttachment: () => true,
+    isEditable: () => true,
     getFilePathAsync: async () => `/profile/${filename}`,
     getField: () => 'PDF',
     getAnnotations: () => [],
@@ -61,7 +62,15 @@ test('the Zotero adapter opens explicitly selected PDFs from two personal items 
     },
     Zotero: {
       DataDirectory: { dir: '/profile' },
-      Libraries: { userLibraryID: 1, get: () => ({ editable: true }) },
+      Libraries: {
+        userLibraryID: 1,
+        get: (id: number) => ({
+          editable: true,
+          isGroup: id === 2,
+          name: 'Research group',
+          waitForDataLoad: async () => {},
+        }),
+      },
       ItemTypes: {
         getLocalizedString: (type: number) => (type === 11 ? 'Preprint' : 'Conference Paper'),
       },
@@ -112,9 +121,9 @@ test('the Zotero adapter opens explicitly selected PDFs from two personal items 
   );
   assert.deepEqual(
     (await adapter.choices([1, 3])).map(({ id }) => id),
-    [1],
+    [1, 3],
   );
-  await assert.rejects(adapter.pair(1, 3), /writable personal library/u);
+  await assert.rejects(adapter.pair(1, 3), /same Zotero library/u);
 
   await t.test('rejects a missing parent reported as false by Zotero', async () => {
     items.delete(published.id);
@@ -123,7 +132,7 @@ test('the Zotero adapter opens explicitly selected PDFs from two personal items 
         (await adapter.choices([1, 2])).map(({ id }) => id),
         [1],
       );
-      await assert.rejects(adapter.snapshot(2), /writable personal library/u);
+      await assert.rejects(adapter.snapshot(2), /Choose local PDFs attached to items/u);
     } finally {
       items.set(published.id, published);
     }
@@ -135,7 +144,7 @@ test('the Zotero adapter opens explicitly selected PDFs from two personal items 
       publishedPDF.parentID = 0;
       return getFilePath();
     };
-    await assert.rejects(adapter.snapshot(2), /writable personal library/u);
+    await assert.rejects(adapter.snapshot(2), /Choose local PDFs attached to items/u);
   });
 });
 

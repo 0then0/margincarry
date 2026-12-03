@@ -56,7 +56,7 @@ export const ui: Record<UiKey, string> = {
   ready:
     'Elija la dirección de la transferencia e inicie el análisis. Ninguna anotación se escribe automáticamente.',
   choosePair:
-    'Cierre esta ventana y seleccione dos PDF adjuntos de su biblioteca personal o un elemento con varios PDF.',
+    'Cierre esta ventana y seleccione dos PDF adjuntos de una misma biblioteca o un elemento con varios PDF.',
   uniqueSelected: 'Propuestas únicas seleccionadas. Revise el conjunto antes de aplicar.',
   undoConfirm:
     '¿Deshacer la última transferencia? Solo sus copias pasarán a la Papelera. Si alguna copia se ha editado, se producirá un conflicto y no se deshará nada.',
@@ -118,6 +118,9 @@ export const ui: Record<UiKey, string> = {
     '¿Aplicar la selección ({count}) a «{title}»? Las anotaciones originales se conservan. Las copias reciben claves nuevas.',
   applyConfirmBetweenItems:
     '¿Copiar la selección ({count}) a otro elemento de Zotero?\n\nPDF de origen\n{source}\n\nPDF de destino\n{target}',
+  groupLibrary: 'Grupo «{group}»',
+  applyConfirmInGroup:
+    '¿Copiar las anotaciones seleccionadas ({count}) en el grupo «{group}»?\n\nPDF de origen\n{source}\n\nPDF de destino\n{target}',
   crossItemNoteCopy:
     'Tras transferir las anotaciones, selecciona una nota del elemento de origen y utiliza el comando de MarginCarry para copiar notas en el menú Herramientas.',
   writing: 'Comprobando cambios y escribiendo…',
@@ -224,10 +227,16 @@ export const messages: Record<Message, string> = {
   'Copies were committed, but the final journal update failed. Reopen MarginCarry to recover the journal; do not reapply.':
     'Las copias se guardaron, pero falló la última actualización del registro. Vuelva a abrir MarginCarry para recuperarlo y no aplique el plan otra vez.',
   'No completed transfer to undo.': 'No hay ninguna transferencia completada que deshacer.',
-  'Choose local PDFs attached to items in your writable personal library.':
-    'Elija PDF adjuntos locales de elementos de su biblioteca personal con permisos de escritura.',
+  'Choose local PDFs attached to items in a personal or group library.':
+    'Elija PDF locales adjuntos a elementos de una biblioteca personal o de grupo.',
   'The PDF is not locally available. Download it first.':
     'El PDF no está disponible localmente. Descárguelo primero.',
+  'The source and target PDFs must be in the same Zotero library.':
+    'Los PDF de origen y de destino deben estar en la misma biblioteca de Zotero.',
+  'You do not have permission to write annotations in the target PDF.':
+    'No tiene permiso para guardar anotaciones en el PDF de destino.',
+  'Undo requires permission to edit the copied annotations in the target PDF.':
+    'Para deshacer la transferencia, necesita permiso para editar las anotaciones copiadas en el PDF de destino.',
   'The source and target must be different attachments.':
     'El origen y el destino deben ser adjuntos distintos.',
   'PDF reader initialization timed out. Open the PDF and retry.':
@@ -244,7 +253,6 @@ export const messages: Record<Message, string> = {
   'Copies are in Trash, but an open reader could not refresh. Reopen the PDF and MarginCarry to recover the operation journal.':
     'Las copias están en la Papelera, pero no se pudo actualizar un lector abierto. Vuelva a abrir el PDF y MarginCarry para recuperar el registro de operaciones.',
   'Generated key already exists.': 'La clave generada ya existe.',
-  'Created annotation no longer exists.': 'La anotación creada ya no existe.',
   'Undo requires an active operation transaction.':
     'Deshacer requiere una transacción de operación activa.',
   'Transfer journal has an unsupported format.':

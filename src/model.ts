@@ -50,6 +50,7 @@ export interface AttachmentChoice {
   parentType: string;
   title: string;
   filename: string;
+  groupName?: string;
 }
 export interface Snapshot extends AttachmentChoice {
   libraryID: number;
@@ -178,12 +179,13 @@ export interface TransferRecord {
   undoneCreated?: Created[];
 }
 export interface Store {
-  snapshot(id: number): Promise<Snapshot>;
+  pair(sourceID: number, targetID: number): Promise<[Snapshot, Snapshot]>;
   transaction<T>(work: () => Promise<T>): Promise<T>;
   newKey(): string;
   create(targetID: number, copy: Copy): Promise<Created>;
   fingerprint(libraryID: number, key: string): Promise<string | null>;
-  trash(libraryID: number, key: string): Promise<string>;
+  checkTrash(libraryID: number, key: string): void;
+  trash(libraryID: number, copy: Created): Promise<string>;
   readJournal(): Promise<TransferRecord[]>;
   writeJournal(records: TransferRecord[]): Promise<void>;
 }

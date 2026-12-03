@@ -52,7 +52,7 @@ export const ui: Record<UiKey, string> = {
   cancelled: '解析をキャンセルしました。何も書き込まれていません。',
   ready: '移行の方向を選んで解析を開始してください。注釈が自動的に書き込まれることはありません。',
   choosePair:
-    'このウィンドウを閉じて、個人ライブラリからPDF添付ファイルを2つ、またはPDFが複数ある文献アイテムを1つ選択してください。',
+    'このウィンドウを閉じて、同じライブラリからPDF添付ファイルを2つ、またはPDFが複数ある文献アイテムを1つ選択してください。',
   uniqueSelected: '一意の候補を選択しました。適用する前に内容を確認してください。',
   undoConfirm:
     '直前の移行を元に戻しますか？ その移行で作成されたコピーだけがゴミ箱に移動します。コピーが編集されている場合は、競合として中止されます。',
@@ -114,6 +114,9 @@ export const ui: Record<UiKey, string> = {
     '選択した{count}件を「{title}」に適用しますか？ 元の注釈は残ります。コピーには新しいキーが付きます。',
   applyConfirmBetweenItems:
     '選択した注釈{count}件を、別のZoteroアイテムにコピーしますか？\n\nコピー元のPDF\n{source}\n\nコピー先のPDF\n{target}',
+  groupLibrary: 'グループ「{group}」',
+  applyConfirmInGroup:
+    'グループ「{group}」内で選択した注釈{count}件をコピーしますか？\n\nコピー元のPDF\n{source}\n\nコピー先のPDF\n{target}',
   crossItemNoteCopy:
     '注釈を移行した後、移行元アイテムの子ノートを選び、「ツール」メニューからMarginCarryのノートコピーコマンドを実行します。',
   writing: '変更を確認して書き込み中…',
@@ -216,10 +219,16 @@ export const messages: Record<Message, string> = {
   'Copies were committed, but the final journal update failed. Reopen MarginCarry to recover the journal; do not reapply.':
     'コピーは保存されましたが、最後の履歴の更新に失敗しました。MarginCarryを開き直して履歴を復旧してください。プランを再適用しないでください。',
   'No completed transfer to undo.': '元に戻せる完了済みの移行がありません。',
-  'Choose local PDFs attached to items in your writable personal library.':
-    '書き込み可能な個人ライブラリのアイテムから、ローカルに保存されたPDF添付ファイルを選択してください。',
+  'Choose local PDFs attached to items in a personal or group library.':
+    '個人ライブラリまたはグループライブラリの文献アイテムに添付された、ローカルのPDFを選択してください。',
   'The PDF is not locally available. Download it first.':
     'PDFがローカルにありません。先にダウンロードしてください。',
+  'The source and target PDFs must be in the same Zotero library.':
+    'コピー元とコピー先のPDFは同じZoteroライブラリにある必要があります。',
+  'You do not have permission to write annotations in the target PDF.':
+    'コピー先のPDFに注釈を書き込む権限がありません。',
+  'Undo requires permission to edit the copied annotations in the target PDF.':
+    '移行を取り消すには、コピー先のPDFにあるコピー済みの注釈を編集する権限が必要です。',
   'The source and target must be different attachments.':
     '移行元と移行先には別々の添付ファイルを指定してください。',
   'PDF reader initialization timed out. Open the PDF and retry.':
@@ -236,7 +245,6 @@ export const messages: Record<Message, string> = {
   'Copies are in Trash, but an open reader could not refresh. Reopen the PDF and MarginCarry to recover the operation journal.':
     'コピーはゴミ箱にありますが、開いているリーダーを更新できませんでした。PDFとMarginCarryを開き直して、操作履歴を復旧してください。',
   'Generated key already exists.': '生成したキーはすでに存在します。',
-  'Created annotation no longer exists.': '作成した注釈が存在しなくなりました。',
   'Undo requires an active operation transaction.':
     '元に戻すには、有効な操作トランザクションが必要です。',
   'Transfer journal has an unsupported format.': '移行履歴の形式に対応していません。',

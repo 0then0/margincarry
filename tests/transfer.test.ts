@@ -96,6 +96,9 @@ class MemoryStore implements Store {
   async snapshot(id: number) {
     return structuredClone(id === 1 ? this.source : this.target);
   }
+  async pair(sourceID: number, targetID: number): Promise<[Snapshot, Snapshot]> {
+    return [await this.snapshot(sourceID), await this.snapshot(targetID)];
+  }
   async transaction<T>(work: () => Promise<T>): Promise<T> {
     const before = new Map(this.rows),
       copies = [...this.copies];
@@ -119,8 +122,9 @@ class MemoryStore implements Store {
   async fingerprint(_lib: number, key: string) {
     return this.rows.get(key) ?? null;
   }
-  async trash(_lib: number, key: string) {
-    this.rows.set(key, 'trashed');
+  checkTrash() {}
+  async trash(_lib: number, copy: Created) {
+    this.rows.set(copy.key, 'trashed');
     return 'trashed';
   }
   async readJournal() {
@@ -250,7 +254,7 @@ test('an attachment that becomes unavailable after preview invalidates the plan 
   const snapshot = store.snapshot.bind(store);
   store.snapshot = async (id) => {
     if (id === plan.target.id)
-      throw new Error('Choose local PDFs attached to items in your writable personal library.');
+      throw new Error('Choose local PDFs attached to items in a personal or group library.');
     return snapshot(id);
   };
 
@@ -412,10 +416,10 @@ test('window initialization cannot recover an active undo', async () => {
     entered = r;
   });
   const trash = store.trash.bind(store);
-  store.trash = async (library, key) => {
+  store.trash = async (library, copy) => {
     entered();
     await held;
-    return trash(library, key);
+    return trash(library, copy);
   };
   const undoing = service.undoLast();
   await started;

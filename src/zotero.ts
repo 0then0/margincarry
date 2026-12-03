@@ -18,6 +18,7 @@ import {
   type TargetAnnotation,
   type TransferPDFs,
 } from './note-copy.ts';
+import { UndoConflict } from './transfer.ts';
 
 export function fingerprintJSON(input: Record<string, any>, attachment = false): string {
   const data = { ...input };
@@ -65,15 +66,36 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
     await win.ZoteroPane.selectItem(id);
     win.focus();
   }
-  private isPersonalPDF(item: any): boolean {
+  private isTransferPDF(item: any): boolean {
     return (
       !!item &&
       !item.deleted &&
       item.isPDFAttachment() &&
-      item.libraryID === Zotero.Libraries.userLibraryID &&
       !!item.parentID &&
+      (item.libraryID === Zotero.Libraries.userLibraryID ||
+        Zotero.Libraries.get(item.libraryID)?.isGroup === true)
+    );
+  }
+  private isPersonalPDF(item: any): boolean {
+    return (
+      this.isTransferPDF(item) &&
+      item.libraryID === Zotero.Libraries.userLibraryID &&
       Zotero.Libraries.get(item.libraryID)?.editable === true
     );
+  }
+  private canWriteAnnotations(pdf: any): boolean {
+    // The native reader uses attachment editability, which includes file permissions for stored PDFs.
+    return (
+      !!pdf &&
+      !pdf.deleted &&
+      !pdf.parentItem?.deleted &&
+      Zotero.Libraries.get(pdf.libraryID)?.editable === true &&
+      pdf.isEditable()
+    );
+  }
+  private requireWritableTarget(pdf: any): void {
+    if (!this.canWriteAnnotations(pdf))
+      throw new Error('You do not have permission to write annotations in the target PDF.');
   }
   private async attachmentParent(item: any): Promise<any> {
     const parentID = item.parentID;
@@ -84,6 +106,7 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
       : null;
   }
   private attachmentChoice(item: any, parent: any): AttachmentChoice {
+    const library = Zotero.Libraries.get(item.libraryID);
     return {
       id: item.id,
       key: item.key,
@@ -92,6 +115,7 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
       parentType: Zotero.ItemTypes.getLocalizedString(parent.itemTypeID),
       title: this.label(item),
       filename: item.attachmentFilename || item.key,
+      ...(library?.isGroup ? { groupName: library.name } : {}),
     };
   }
   async choices(ids: number[]): Promise<AttachmentChoice[]> {
@@ -100,7 +124,7 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
       items = await Zotero.Items.getAsync(items[0].getAttachments());
     const choices = [];
     for (const item of items) {
-      if (!this.isPersonalPDF(item)) continue;
+      if (!this.isTransferPDF(item)) continue;
       const parent = await this.attachmentParent(item);
       if (parent) choices.push(this.attachmentChoice(item, parent));
     }
@@ -108,8 +132,8 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
   }
   private async attachment(id: number): Promise<any> {
     const item = await Zotero.Items.getAsync(id);
-    if (!this.isPersonalPDF(item))
-      throw new Error('Choose local PDFs attached to items in your writable personal library.');
+    if (!this.isTransferPDF(item))
+      throw new Error('Choose local PDFs attached to items in a personal or group library.');
     if (!(await item.getFilePathAsync()))
       throw new Error('The PDF is not locally available. Download it first.');
     return item;
@@ -137,11 +161,18 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
     };
   }
   async snapshot(id: number): Promise<Snapshot> {
-    const item = await this.attachment(id);
+    return this.attachmentSnapshot(await this.attachment(id));
+  }
+  private async waitForLibraryItems(libraryID: number): Promise<void> {
+    const library = Zotero.Libraries.get(libraryID);
+    if (library) await library.waitForDataLoad('item');
+  }
+  private async attachmentSnapshot(item: any): Promise<Snapshot> {
+    await this.waitForLibraryItems(item.libraryID);
     const parent = await this.attachmentParent(item);
     if (!parent)
-      throw new Error('Choose local PDFs attached to items in your writable personal library.');
-    const file = await this.fileStamp(id);
+      throw new Error('Choose local PDFs attached to items in a personal or group library.');
+    const file = await this.fileStamp(item.id);
     const annotations: Annotation[] = (
       await Zotero.Items.getAsync(item.getAnnotations(false, true))
     )
@@ -169,7 +200,14 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
   }
   async pair(oldID: number, newID: number): Promise<[Snapshot, Snapshot]> {
     if (oldID === newID) throw new Error('The source and target must be different attachments.');
-    return [await this.snapshot(oldID), await this.snapshot(newID)];
+    const source = await this.attachment(oldID);
+    const target = await this.attachment(newID);
+    if (source.libraryID !== target.libraryID)
+      throw new Error('The source and target PDFs must be in the same Zotero library.');
+    const sourceSnapshot = await this.attachmentSnapshot(source);
+    const targetSnapshot = await this.attachmentSnapshot(target);
+    this.requireWritableTarget(target);
+    return [sourceSnapshot, targetSnapshot];
   }
   async readNote(id: number): Promise<NoteSnapshot> {
     const note = (await Zotero.Items.getAsync(id)) || undefined;
@@ -557,17 +595,45 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
     item.annotationPosition = JSON.stringify(copy.position);
     item.annotationIsExternal = false;
     item.setTags(copy.tags.map((tag) => ({ tag })));
+    this.requireWritableTarget(target);
+    // Zotero assigns the current user's group authorship on save.
     await item.save({ skipSelect: true });
     return { key: item.key, sourceKey: copy.sourceKey, fingerprint: this.canonical(item) };
   }
   async fingerprint(libraryID: number, key: string): Promise<string | null> {
+    // Undo can run before the user has opened the library that owns the copies.
+    await this.waitForLibraryItems(libraryID);
     const item = Zotero.Items.getByLibraryAndKey(libraryID, key);
     return item ? this.canonical(item) : null;
   }
-  async trash(libraryID: number, key: string): Promise<string> {
+  private undoableAnnotation(libraryID: number, key: string, expected?: string): any {
     const item = Zotero.Items.getByLibraryAndKey(libraryID, key);
-    if (!item?.isAnnotation()) throw new Error('Created annotation no longer exists.');
+    if (
+      !item?.isAnnotation() ||
+      item.deleted ||
+      (expected !== undefined && this.canonical(item) !== expected)
+    )
+      throw new UndoConflict([key]);
+    // Trashing saves the item, so it also requires edit access to the individual annotation.
+    if (
+      !this.canWriteAnnotations(item.parentItem) ||
+      item.annotationIsExternal ||
+      !item.isEditable()
+    )
+      throw new Error('Undo requires permission to edit the copied annotations in the target PDF.');
+    return item;
+  }
+  checkTrash(libraryID: number, key: string): void {
+    this.undoableAnnotation(libraryID, key);
+  }
+  async trash(libraryID: number, { key, fingerprint }: Created): Promise<string> {
     if (!this.pendingRemovals) throw new Error('Undo requires an active operation transaction.');
+    const item = this.undoableAnnotation(libraryID, key, fingerprint);
+    const parent = item.parentItem;
+    Zotero.DB.addCurrentCallback('rollback', async () => {
+      await item.loadPrimaryData(true);
+      await parent.reload(['childItems'], true);
+    });
     item.deleted = true;
     await item.save();
     this.pendingRemovals.push({ attachmentID: item.parentID, key });

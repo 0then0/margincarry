@@ -220,6 +220,7 @@ interface Scenario {
   partial?: number;
   betweenItems?: boolean;
   sameNames?: boolean;
+  groupName?: string;
 }
 // Each test glyph has a 7-unit box; the default scenario is a single 'needle' glyph.
 function glyphs(text: string) {
@@ -291,7 +292,8 @@ async function fixture(locale: Locale = 'en', scenario?: Scenario) {
     parentID: 3,
     parentTitle: 'Preprint',
     parentType: 'Preprint',
-    libraryID: 1,
+    libraryID: scenario?.groupName ? 12 : 1,
+    ...(scenario?.groupName ? { groupName: scenario.groupName } : {}),
     title: 'old',
     filename: 'old.pdf',
     itemFingerprint: 'old',
@@ -567,6 +569,32 @@ test('the choices and confirmation distinguish identically named PDFs from diffe
   el('apply').onclick!();
   await until(() => confirmations.length === 1);
   assert.ok(confirmations[0]!.includes(`Source PDF\n${source}\n\nTarget PDF\n${target}`));
+});
+
+test('a group review and confirmation name the group and both PDFs', async () => {
+  const { el, release, until, confirmation, confirmations, applied } = await fixture('en', {
+    old: 'intro needle',
+    new: 'intro needle',
+    quotes: ['needle'],
+    groupName: 'Research Team',
+  });
+  assert.equal(el('old-pdf').textContent, 'Preprint · old.pdf');
+  assert.equal(el('new-pdf').textContent, 'Preprint · new.pdf');
+  assert.equal(el('transfer-group').textContent, 'Group “Research Team”');
+  el('language-ru').onclick!();
+  await until(() => el('transfer-group').textContent === 'Группа «Research Team»');
+
+  confirmation.accepted = false;
+  release();
+  el('analyze').onclick!();
+  await until(() => el('cancel').disabled);
+  el('accept-unique').onclick!();
+  el('apply').onclick!();
+  await until(() => confirmations.length === 1);
+  assert.match(confirmations[0]!, /группе «Research Team»/u);
+  assert.match(confirmations[0]!, /Исходный PDF\nPreprint · old\.pdf/u);
+  assert.match(confirmations[0]!, /Целевой PDF\nPreprint · new\.pdf/u);
+  assert.deepEqual(applied, []);
 });
 
 test('batch apply skips an ambiguous word break even after its location is previewed', async () => {

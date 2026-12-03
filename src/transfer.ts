@@ -1,7 +1,14 @@
-import type { Copy, Plan, Selection, Snapshot, Store, TransferRecord } from './model.ts';
+import type { Copy, Created, Plan, Selection, Snapshot, Store, TransferRecord } from './model.ts';
 
 export function snapshotEqual(a: Snapshot, b: Snapshot): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+export class UndoConflict extends Error {
+  constructor(keys: string[]) {
+    super(
+      `Undo conflict: ${keys.join(', ')} was edited, moved or deleted. No copies were removed.`,
+    );
+  }
 }
 export class TransferService {
   private busy = false;
@@ -63,8 +70,7 @@ export class TransferService {
 
   private async validateReviewedPair(plan: Plan): Promise<void> {
     try {
-      const source = await this.store.snapshot(plan.source.id);
-      const target = await this.store.snapshot(plan.target.id);
+      const [source, target] = await this.store.pair(plan.source.id, plan.target.id);
       if (source.parentID !== plan.source.parentID || target.parentID !== plan.target.parentID)
         throw new Error(
           'A PDF moved to another Zotero item. Check the pair and run analysis again.',
@@ -175,8 +181,7 @@ export class TransferService {
         prepared = true;
         for (const copy of copies)
           record.created.push(await this.store.create(plan.target.id, copy));
-        const sourceLast = await this.store.snapshot(plan.source.id),
-          targetLast = await this.store.snapshot(plan.target.id);
+        const [sourceLast, targetLast] = await this.store.pair(plan.source.id, plan.target.id);
         const createdKeys = new Set(record.created.map((c) => c.key));
         targetLast.annotations = targetLast.annotations.filter((a) => !createdKeys.has(a.key));
         if (!snapshotEqual(sourceLast, plan.source) || !snapshotEqual(targetLast, plan.target))
@@ -211,28 +216,37 @@ export class TransferService {
       const records = await this.recoverJournal();
       const record = [...records].reverse().find((r) => r.status === 'committed');
       if (!record) throw new Error('No completed transfer to undo.');
-      await this.store.transaction(async () => {
-        const conflicts: string[] = [];
-        for (const copy of record.created) {
-          if ((await this.store.fingerprint(record.libraryID, copy.key)) !== copy.fingerprint)
-            conflicts.push(copy.key);
+      const undoneCreated: Created[] = [];
+      const undoRecord: TransferRecord = { ...record, status: 'undo-prepared', undoneCreated };
+      const undoRecords = records.map((entry) => (entry === record ? undoRecord : entry));
+      let prepared = false;
+      try {
+        await this.store.transaction(async () => {
+          const conflicts: string[] = [];
+          for (const copy of record.created) {
+            if ((await this.store.fingerprint(record.libraryID, copy.key)) !== copy.fingerprint)
+              conflicts.push(copy.key);
+          }
+          if (conflicts.length) throw new UndoConflict(conflicts);
+          for (const copy of record.created) this.store.checkTrash(record.libraryID, copy.key);
+          await this.store.writeJournal(undoRecords);
+          prepared = true;
+          for (const copy of record.created)
+            undoneCreated.push({
+              ...copy,
+              fingerprint: await this.store.trash(record.libraryID, copy),
+            });
+          await this.store.writeJournal(undoRecords);
+        });
+      } catch (error) {
+        if (prepared && error instanceof UndoConflict) {
+          // The transaction rolled back. Preserve the committed record so an edit remains a conflict.
+          await this.store.writeJournal(records);
         }
-        if (conflicts.length)
-          throw new Error(
-            `Undo conflict: ${conflicts.join(', ')} was edited, moved or deleted. No copies were removed.`,
-          );
-        record.status = 'undo-prepared';
-        await this.store.writeJournal(records);
-        record.undoneCreated = [];
-        for (const copy of record.created)
-          record.undoneCreated.push({
-            ...copy,
-            fingerprint: await this.store.trash(record.libraryID, copy.key),
-          });
-        await this.store.writeJournal(records);
-      });
-      record.status = 'undone';
-      await this.store.writeJournal(records);
+        throw error;
+      }
+      undoRecord.status = 'undone';
+      await this.store.writeJournal(undoRecords);
       return { id: record.id, count: record.created.length };
     } finally {
       this.busy = false;

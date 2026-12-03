@@ -101,12 +101,13 @@ MarginCarry matches text in any language, and it has been checked on real PDFs i
 
 ## What gets written
 
-When you confirm, MarginCarry checks that neither PDF nor any annotation has changed since the analysis. It then creates one native Zotero annotation per accepted proposal in the new PDF's attachment, all inside one database transaction:
+When you confirm, MarginCarry checks that both PDFs still belong to the same library and that the attachments, their parent items, the annotations, and the user's access to annotate the target still allow the reviewed transfer. It then creates one native Zotero annotation per accepted proposal in the new PDF's attachment, all inside one database transaction:
 
 - The type, comment, color, and text tags come from the original.
 - The text is the text actually found in the new PDF.
 - The position comes from the new PDF's glyph rectangles.
 - The key is new. Notes that link to the original annotation continue to open the original.
+- In a group, Zotero assigns the copy to the current user.
 
 If any step fails, the transaction is rolled back and nothing remains. The original annotations, both PDF files, and annotations that already existed in the new PDF are never modified.
 
@@ -116,8 +117,8 @@ A transfer is first recorded in the local journal, then written, then marked com
 
 The journal blocks applying the same plan twice and copying a source annotation that was already transferred to the same PDF revision.
 
-**Undo last transfer** checks every copy that the transfer created. If you have edited, moved, or deleted any of them, the whole undo stops with a conflict and nothing is removed. Otherwise the copies go to the Zotero Trash. Annotations that you created yourself are never touched.
+**Undo last transfer** checks current edit access and every copy that the transfer created. If any copy was edited, moved, or deleted, or the current user can no longer edit the copies in the target PDF, Undo stops and keeps the journal entry. When all checks pass, the copies go to the Zotero Trash.
 
 ## What is not supported
 
-Annotation types other than highlights and underlines, selections longer than two adjacent pages or made of separate pieces, passages across a page break with other text between their parts, rotated or diagonal individual glyphs, group libraries, other document formats, and library-wide processing. See the [README](../README.md#limitations).
+Annotation types other than highlights and underlines, selections longer than two adjacent pages or made of separate pieces, passages across a page break with other text between their parts, rotated or diagonal individual glyphs, transfers between libraries, other document formats, and library-wide processing. See the [README](../README.md#limitations).

@@ -54,7 +54,7 @@ export const ui: Record<UiKey, string> = {
   ready:
     'Выберите направление переноса и запустите анализ. Аннотации никогда не записываются автоматически.',
   choosePair:
-    'Закройте окно и выберите два PDF-вложения в личной библиотеке или одну запись с несколькими PDF.',
+    'Закройте окно и выберите два PDF-вложения в одной библиотеке или одну запись с несколькими PDF.',
   uniqueSelected: 'Однозначные предложения выбраны. Проверьте набор перед применением.',
   undoConfirm:
     'Отменить последний перенос? В корзину попадут только созданные им копии. Если копию изменили, отмена остановится из-за конфликта.',
@@ -116,6 +116,9 @@ export const ui: Record<UiKey, string> = {
     'Применить выбранное ({count}) к «{title}»? Исходные аннотации останутся. Копии получат новые ключи.',
   applyConfirmBetweenItems:
     'Скопировать выбранные аннотации ({count}) в другую запись Zotero?\n\nИсходный PDF\n{source}\n\nЦелевой PDF\n{target}',
+  groupLibrary: 'Группа «{group}»',
+  applyConfirmInGroup:
+    'Скопировать выбранные аннотации ({count}) в группе «{group}»?\n\nИсходный PDF\n{source}\n\nЦелевой PDF\n{target}',
   crossItemNoteCopy:
     'После переноса аннотаций выберите дочернюю заметку исходной записи и запустите команду копирования заметки MarginCarry в меню «Инструменты».',
   writing: 'Проверка изменений и запись…',
@@ -218,10 +221,16 @@ export const messages: Record<Message, string> = {
   'Copies were committed, but the final journal update failed. Reopen MarginCarry to recover the journal; do not reapply.':
     'Копии записаны, но последнее обновление журнала не удалось. Откройте MarginCarry снова, чтобы восстановить журнал, и не применяйте план повторно.',
   'No completed transfer to undo.': 'Нет завершённого переноса, который можно отменить.',
-  'Choose local PDFs attached to items in your writable personal library.':
-    'Выберите локальные PDF-вложения записей в личной библиотеке с правом записи.',
+  'Choose local PDFs attached to items in a personal or group library.':
+    'Выберите локальные PDF-вложения записей в личной или групповой библиотеке.',
   'The PDF is not locally available. Download it first.':
     'PDF недоступен локально. Сначала скачайте его.',
+  'The source and target PDFs must be in the same Zotero library.':
+    'Исходный и целевой PDF должны находиться в одной библиотеке Zotero.',
+  'You do not have permission to write annotations in the target PDF.':
+    'У вас нет права сохранять аннотации в целевом PDF.',
+  'Undo requires permission to edit the copied annotations in the target PDF.':
+    'Для отмены переноса нужно право редактировать скопированные аннотации в целевом PDF.',
   'The source and target must be different attachments.':
     'Источник и цель должны быть разными вложениями.',
   'PDF reader initialization timed out. Open the PDF and retry.':
@@ -238,7 +247,6 @@ export const messages: Record<Message, string> = {
   'Copies are in Trash, but an open reader could not refresh. Reopen the PDF and MarginCarry to recover the operation journal.':
     'Копии в корзине, но открытый просмотр не удалось обновить. Откройте PDF и MarginCarry снова, чтобы восстановить журнал операций.',
   'Generated key already exists.': 'Созданный ключ уже существует.',
-  'Created annotation no longer exists.': 'Созданной аннотации больше нет.',
   'Undo requires an active operation transaction.':
     'Для отмены нужна активная транзакция операции.',
   'Transfer journal has an unsupported format.': 'Формат журнала переноса не поддерживается.',

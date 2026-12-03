@@ -56,7 +56,7 @@ export const ui: Record<UiKey, string> = {
   ready:
     'Wählen Sie die Übertragungsrichtung und starten Sie die Analyse. Annotationen werden nie automatisch geschrieben.',
   choosePair:
-    'Schließen Sie dieses Fenster und wählen Sie zwei PDF-Anhänge in Ihrer persönlichen Bibliothek oder einen Eintrag mit mehreren PDFs aus.',
+    'Schließen Sie dieses Fenster und wählen Sie zwei PDF-Anhänge aus derselben Bibliothek oder einen Eintrag mit mehreren PDFs aus.',
   uniqueSelected: 'Eindeutige Vorschläge ausgewählt. Prüfen Sie die Auswahl vor dem Anwenden.',
   undoConfirm:
     'Letzte Übertragung rückgängig machen? Nur ihre Kopien kommen in den Papierkorb. Wurde eine Kopie bearbeitet, bricht das Rückgängigmachen mit einem Konflikt ab.',
@@ -119,6 +119,9 @@ export const ui: Record<UiKey, string> = {
     'Auswahl ({count}) auf „{title}“ anwenden? Die ursprünglichen Annotationen bleiben erhalten. Kopien erhalten neue Schlüssel.',
   applyConfirmBetweenItems:
     'Auswahl ({count}) in einen anderen Zotero-Eintrag kopieren?\n\nQuell-PDF\n{source}\n\nZiel-PDF\n{target}',
+  groupLibrary: 'Gruppe „{group}“',
+  applyConfirmInGroup:
+    'Die ausgewählten Anmerkungen ({count}) in der Gruppe „{group}“ kopieren?\n\nQuell-PDF\n{source}\n\nZiel-PDF\n{target}',
   crossItemNoteCopy:
     'Wählen Sie nach der Übertragung eine Notiz des Ausgangseintrags und verwenden Sie im Menü Werkzeuge den Befehl von MarginCarry zum Kopieren von Notizen.',
   writing: 'Änderungen werden geprüft und geschrieben…',
@@ -227,10 +230,16 @@ export const messages: Record<Message, string> = {
     'Die Kopien wurden gespeichert, aber die letzte Aktualisierung des Protokolls ist fehlgeschlagen. Öffnen Sie MarginCarry erneut, um das Protokoll wiederherzustellen, und wenden Sie den Plan nicht noch einmal an.',
   'No completed transfer to undo.':
     'Es gibt keine abgeschlossene Übertragung zum Rückgängigmachen.',
-  'Choose local PDFs attached to items in your writable personal library.':
-    'Wählen Sie lokale PDF-Anhänge von Einträgen in Ihrer persönlichen Bibliothek mit Schreibzugriff.',
+  'Choose local PDFs attached to items in a personal or group library.':
+    'Wählen Sie lokale PDF-Anhänge von Einträgen in einer persönlichen Bibliothek oder Gruppenbibliothek aus.',
   'The PDF is not locally available. Download it first.':
     'Das PDF ist lokal nicht verfügbar. Laden Sie es zuerst herunter.',
+  'The source and target PDFs must be in the same Zotero library.':
+    'Quell- und Ziel-PDF müssen sich in derselben Zotero-Bibliothek befinden.',
+  'You do not have permission to write annotations in the target PDF.':
+    'Sie haben keine Berechtigung, Anmerkungen im Ziel-PDF zu speichern.',
+  'Undo requires permission to edit the copied annotations in the target PDF.':
+    'Zum Rückgängigmachen müssen Sie die kopierten Anmerkungen im Ziel-PDF bearbeiten dürfen.',
   'The source and target must be different attachments.':
     'Quelle und Ziel müssen verschiedene Anhänge sein.',
   'PDF reader initialization timed out. Open the PDF and retry.':
@@ -247,7 +256,6 @@ export const messages: Record<Message, string> = {
   'Copies are in Trash, but an open reader could not refresh. Reopen the PDF and MarginCarry to recover the operation journal.':
     'Die Kopien liegen im Papierkorb, aber ein geöffneter Reader ließ sich nicht aktualisieren. Öffnen Sie das PDF und MarginCarry erneut, um das Vorgangsprotokoll wiederherzustellen.',
   'Generated key already exists.': 'Der erzeugte Schlüssel existiert bereits.',
-  'Created annotation no longer exists.': 'Die erstellte Annotation existiert nicht mehr.',
   'Undo requires an active operation transaction.':
     'Rückgängigmachen erfordert eine aktive Vorgangstransaktion.',
   'Transfer journal has an unsupported format.':

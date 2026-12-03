@@ -111,6 +111,7 @@ export class TransferWindow {
         this.l10n.locale = locale;
         this.languageState();
         this.l10n.apply(this.win.document);
+        this.renderDirection();
         this.renderList();
         await this.show();
         this.status(
@@ -208,8 +209,16 @@ export class TransferWindow {
     });
     this.text('old-pdf', source ? this.pdfLabel(source, choices) : '');
     this.text('new-pdf', target ? this.pdfLabel(target, choices) : '');
+    this.text(
+      'transfer-group',
+      target?.groupName ? this.t('groupLibrary', { group: target.groupName }) : '',
+    );
     this.el('cross-item-note-copy').hidden =
-      !source || !target || source.parentID === target.parentID;
+      !source ||
+      !target ||
+      !!source.groupName ||
+      !!target.groupName ||
+      source.parentID === target.parentID;
   }
   private languageState(): void {
     for (const locale of locales)
@@ -549,13 +558,15 @@ export class TransferWindow {
     const selections = [...this.accepted.values()];
     const { source, target } = this.plan;
     const pair = [source, target];
+    const count = selections.length;
     const prompt =
-      source.parentID === target.parentID
-        ? this.t('applyConfirm', { count: selections.length, title: target.title })
-        : this.t('applyConfirmBetweenItems', {
-            count: selections.length,
+      !target.groupName && source.parentID === target.parentID
+        ? this.t('applyConfirm', { count, title: target.title })
+        : this.t(target.groupName ? 'applyConfirmInGroup' : 'applyConfirmBetweenItems', {
+            count,
             source: this.pdfLabel(source, pair),
             target: this.pdfLabel(target, pair),
+            group: target.groupName ?? '',
           });
     if (!this.win.confirm(prompt)) return;
     this.lock(true);

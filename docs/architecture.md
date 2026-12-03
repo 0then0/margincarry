@@ -39,7 +39,11 @@ Only a `unique candidate` with verified geometry has a recommended ID. The dialo
 
 Applying a plan runs inside one outer Zotero database transaction under a shared lock that also covers Undo and journal recovery. A prepared journal record is written before any annotation exists, the fingerprints of the created annotations are saved before the transaction commits, and a final status follows the commit. The journal is rewritten through a temporary file with a flush. A failure in any step rolls back the transaction.
 
-Annotations are created as new `Zotero.Item('annotation')` objects with fresh keys; `Zotero.Annotations.saveFromJSON` is not used because it opens its own transaction and cannot nest.
+Analysis and Apply require two attachments in the same library and use the target attachment's `isEditable()` check, as Zotero's native reader does. Zotero considers both library and file permissions when checking a stored group attachment. Apply rechecks the pair in the transaction before writing the prepared journal entry and before committing.
+
+Annotations are created as new `Zotero.Item('annotation')` objects with fresh keys. The adapter saves them inside the existing transaction and Zotero assigns group authorship to the current user. `Zotero.Annotations.saveFromJSON` opens its own transaction.
+
+Before preparing Undo, the adapter waits for Zotero to load the library and the service checks each copy against its recorded fingerprint. The adapter checks both the fingerprint and edit access immediately before moving each copy to Trash. A concurrent edit rolls back the operation and restores the committed journal entry.
 
 After a committed Undo, the adapter also removes the trashed keys from already-open readers, because Zotero's reader handles hard deletion notifications but does not hide soft-deleted annotations by itself. If that refresh fails, the dialog says that the copies are in the Trash and asks you to reopen the PDF, instead of claiming full success.
 

@@ -2,6 +2,13 @@
 
 Notable changes to MarginCarry are recorded here. Released entries describe the corresponding published artifact; later documentation changes do not create a new release.
 
+## Unreleased
+
+### Added
+
+- Transfer highlights and underlines between two local PDFs in the same group library. The confirmation shows the group and both attachments, and Zotero attributes each copy to the current user.
+- Apply and Undo check current Zotero permissions. A blocked Undo keeps the journal entry and all copies.
+
 ## [0.7.0] - 2026-11-27
 
 ### Added
