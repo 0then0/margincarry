@@ -76,13 +76,6 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
         Zotero.Libraries.get(item.libraryID)?.isGroup === true)
     );
   }
-  private isPersonalPDF(item: any): boolean {
-    return (
-      this.isTransferPDF(item) &&
-      item.libraryID === Zotero.Libraries.userLibraryID &&
-      Zotero.Libraries.get(item.libraryID)?.editable === true
-    );
-  }
   private canWriteAnnotations(pdf: any): boolean {
     // The native reader uses attachment editability, which includes file permissions for stored PDFs.
     return (
@@ -97,7 +90,7 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
     if (!this.canWriteAnnotations(pdf))
       throw new Error('You do not have permission to write annotations in the target PDF.');
   }
-  private async attachmentParent(item: any): Promise<any> {
+  private async regularParent(item: any): Promise<any> {
     const parentID = item.parentID;
     if (!parentID) return null;
     const parent = (await Zotero.Items.getAsync(parentID)) || null;
@@ -125,7 +118,7 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
     const choices = [];
     for (const item of items) {
       if (!this.isTransferPDF(item)) continue;
-      const parent = await this.attachmentParent(item);
+      const parent = await this.regularParent(item);
       if (parent) choices.push(this.attachmentChoice(item, parent));
     }
     return choices;
@@ -169,7 +162,7 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
   }
   private async attachmentSnapshot(item: any): Promise<Snapshot> {
     await this.waitForLibraryItems(item.libraryID);
-    const parent = await this.attachmentParent(item);
+    const parent = await this.regularParent(item);
     if (!parent)
       throw new Error('Choose local PDFs attached to items in a personal or group library.');
     const file = await this.fileStamp(item.id);
@@ -211,19 +204,17 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
   }
   async readNote(id: number): Promise<NoteSnapshot> {
     const note = (await Zotero.Items.getAsync(id)) || undefined;
-    const parent = note?.parentID
-      ? (await Zotero.Items.getAsync(note.parentID)) || undefined
-      : undefined;
+    const parent = note?.isNote() ? await this.regularParent(note) : null;
+    const library = parent && Zotero.Libraries.get(note.libraryID);
     if (
-      !note?.isNote() ||
+      !parent ||
       note.deleted ||
-      note.libraryID !== Zotero.Libraries.userLibraryID ||
-      !note.isEditable() ||
-      !parent?.isRegularItem() ||
-      parent.deleted ||
-      parent.libraryID !== note.libraryID
+      note.parentID !== parent.id ||
+      (note.libraryID !== Zotero.Libraries.userLibraryID && library?.isGroup !== true)
     )
-      throw new Error('Choose one child note in your personal library.');
+      throw new Error('Choose one child note in a personal or group library.');
+    if (library?.editable !== true || !note.isEditable())
+      throw new Error('You do not have permission to copy notes in this library.');
 
     const editorHTMLs: string[] = [];
     for (const editor of Zotero.Notes._editorInstances) {
@@ -240,28 +231,44 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
       key: note.key,
       title: note.getNoteTitle(),
       libraryID: note.libraryID,
+      isGroup: library.isGroup === true,
+      // clone() also copies tags and related items independently of the note HTML.
+      ...(library.isGroup
+        ? {
+            groupMetadata: fingerprintJSON({
+              tags: note.getTags(),
+              relations: note.getRelations(),
+            }),
+          }
+        : {}),
       parentID: parent.id,
       html: note.getNote(),
       editorHTMLs,
     };
   }
   private noteItemURIs(item: any): string[] {
+    const uri = Zotero.URI.getItemURI(item);
+    if (item.libraryID !== Zotero.Libraries.userLibraryID) return [uri];
     // A note created before syncing can still use this profile's local user URI.
-    return [Zotero.URI.getItemURI(item), `${Zotero.URI.getLocalUserURI()}/items/${item.key}`];
+    return [uri, `${Zotero.URI.getLocalUserURI()}/items/${item.key}`];
   }
   async transferPDFs(
     note: NoteSnapshot,
     record: TransferRecord,
     verifyFiles: boolean,
   ): Promise<TransferPDFs | null> {
-    if (![record.sourceID, record.targetID].every((id) => Number.isSafeInteger(id) && id > 0))
+    if (
+      record.libraryID !== note.libraryID ||
+      (note.isGroup && record.betweenItems !== true) ||
+      ![record.sourceID, record.targetID].every((id) => Number.isSafeInteger(id) && id > 0)
+    )
       return null;
     const items: any[] = await Zotero.Items.getAsync([record.sourceID, record.targetID]);
     const source = items.find((item) => item.id === record.sourceID);
     const target = items.find((item) => item.id === record.targetID);
     if (
-      !source ||
-      !target ||
+      source?.libraryID !== note.libraryID ||
+      target?.libraryID !== note.libraryID ||
       source.key !== record.sourceKey ||
       target.key !== record.targetKey ||
       source.parentID !== note.parentID
@@ -277,23 +284,28 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
         return null;
       }
     }
-    const sourceParent = await this.attachmentParent(source);
-    const targetParent = await this.attachmentParent(target);
+    const sourceParent = await this.regularParent(source);
+    const targetParent = await this.regularParent(target);
     if (
-      !this.isPersonalPDF(source) ||
-      !this.isPersonalPDF(target) ||
-      source.libraryID !== note.libraryID ||
-      target.libraryID !== note.libraryID ||
+      !this.isTransferPDF(source) ||
+      !this.isTransferPDF(target) ||
       !sourceParent ||
       !targetParent ||
       sourceParent.deleted ||
       targetParent.deleted ||
+      source.libraryID !== note.libraryID ||
+      target.libraryID !== note.libraryID ||
       sourceParent.id !== note.parentID ||
       source.parentID !== sourceParent.id ||
       target.parentID !== targetParent.id ||
       Boolean(record.betweenItems) !== (sourceParent.id !== targetParent.id)
     )
       return null;
+    if (
+      Zotero.Libraries.get(note.libraryID)?.editable !== true ||
+      (note.isGroup && !targetParent.isEditable())
+    )
+      throw new Error('You do not have permission to copy notes in this library.');
     return {
       source: { ...this.attachmentChoice(source, sourceParent), parentKey: sourceParent.key },
       target: { ...this.attachmentChoice(target, targetParent), parentKey: targetParent.key },

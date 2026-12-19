@@ -72,7 +72,7 @@ export function initNoteCopy(
 
     const noteID = ids[0];
     if (ids.length !== 1 || noteID === undefined) {
-      status.textContent = l10n.message('Choose one child note in your personal library.');
+      status.textContent = l10n.message('Choose one child note in a personal or group library.');
       return;
     }
 

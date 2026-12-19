@@ -135,7 +135,9 @@ export type UiKey = keyof typeof ui;
 
 /** Project-owned messages shown in the status line, previews and proposal reasons. */
 export const messages = [
-  'Choose one child note in your personal library.',
+  'Choose one child note in a personal or group library.',
+  'You do not have permission to copy notes in this library.',
+  'Group notes with embedded images cannot be copied.',
   'The selected transfer is no longer available for this note.',
   'The note changed after the preview. Refresh the preview and try again.',
   'The transfer links changed after the preview. Refresh the preview and try again.',

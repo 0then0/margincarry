@@ -132,7 +132,16 @@ test('rebinding the note copy dialog discards ready and in-flight previews for e
           await held;
         }
         return {
-          note: { id, key: '', title: '', libraryID: 1, parentID: 1, html: '', editorHTMLs: [] },
+          note: {
+            id,
+            key: '',
+            title: '',
+            libraryID: 1,
+            isGroup: false,
+            parentID: 1,
+            html: '',
+            editorHTMLs: [],
+          },
           operationID,
           html: '',
           rows: [
@@ -577,9 +586,11 @@ test('a group review and confirmation name the group and both PDFs', async () =>
     new: 'intro needle',
     quotes: ['needle'],
     groupName: 'Research Team',
+    betweenItems: true,
   });
   assert.equal(el('old-pdf').textContent, 'Preprint · old.pdf');
-  assert.equal(el('new-pdf').textContent, 'Preprint · new.pdf');
+  assert.equal(el('new-pdf').textContent, 'Published paper · new.pdf');
+  assert.equal(el('cross-item-note-copy').hidden, false);
   assert.equal(el('transfer-group').textContent, 'Group “Research Team”');
   el('language-ru').onclick!();
   await until(() => el('transfer-group').textContent === 'Группа «Research Team»');
@@ -593,7 +604,7 @@ test('a group review and confirmation name the group and both PDFs', async () =>
   await until(() => confirmations.length === 1);
   assert.match(confirmations[0]!, /группе «Research Team»/u);
   assert.match(confirmations[0]!, /Исходный PDF\nPreprint · old\.pdf/u);
-  assert.match(confirmations[0]!, /Целевой PDF\nPreprint · new\.pdf/u);
+  assert.match(confirmations[0]!, /Целевой PDF\nPublished paper · new\.pdf/u);
   assert.deepEqual(applied, []);
 });
 

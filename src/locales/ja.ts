@@ -135,8 +135,12 @@ export const ui: Record<UiKey, string> = {
 };
 
 export const messages: Record<Message, string> = {
-  'Choose one child note in your personal library.':
-    '個人ライブラリで子ノートを1件選択してください。',
+  'Choose one child note in a personal or group library.':
+    '個人ライブラリまたはグループライブラリで子ノートを1件選択してください。',
+  'You do not have permission to copy notes in this library.':
+    'このライブラリでノートをコピーする権限がありません。',
+  'Group notes with embedded images cannot be copied.':
+    'グループライブラリでは画像が埋め込まれたノートをコピーできません。',
   'The selected transfer is no longer available for this note.':
     '選択した移行はこのノートでは利用できなくなりました。',
   'The note changed after the preview. Refresh the preview and try again.':

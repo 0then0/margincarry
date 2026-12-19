@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import type { Position, TransferRecord } from '../src/model.ts';
 import { NoteCopyService, type NoteCopyStore } from '../src/note-copy.ts';
 import { ZoteroAdapter } from '../src/zotero.ts';
@@ -9,6 +9,7 @@ const noteID = 3;
 const sourceKey = 'OLDANN01';
 const targetKey = 'NEWANN01';
 const itemURI = (key: string) => `http://zotero.org/users/local/TESTUSER/items/${key}`;
+const groupURI = (key: string) => `http://zotero.org/groups/456/items/${key}`;
 const sourceURI = itemURI('OLDPDF01');
 const targetURI = itemURI('NEWPDF01');
 const parentURI = itemURI('PARENT01');
@@ -17,7 +18,7 @@ const unrelatedItemURI = itemURI('OTHERITEM');
 const oldPosition: Position = { pageIndex: 0, rects: [[10, 20, 30, 40]] };
 const newPosition: Position = { pageIndex: 6, rects: [[60, 50, 80, 70]] };
 const citationItem = { uris: [parentURI], locator: '1' };
-const citationItems = [{ uris: [parentURI], itemData: { title: 'Preprint', type: 'article' } }];
+const itemData = { title: 'Preprint', type: 'article' };
 const originalAnnotation = {
   attachmentURI: sourceURI,
   annotationKey: sourceKey,
@@ -44,14 +45,21 @@ const imageLink = (data: string) =>
   `<img data-attachment-key="IMAGE001" data-annotation="${data}">`;
 const unrelated = embedded('highlight', encode(unrelatedAnnotation), unrelatedText);
 const ordinaryLink = '<a href="zotero://open-pdf/library/items/OLDPDF01?page=1">Original PDF</a>';
-const noteHTML = (annotation: string, cite: string, label: string, other = unrelated) =>
-  `<div data-schema-version="10" data-citation-items="${encode(citationItems)}"><p>${embedded('underline', annotation, quote)} ${citation(cite, label)} <em>My own comment</em></p><p>${other} ${ordinaryLink}</p></div>`;
+const noteHTML = (
+  annotation: string,
+  cite: string,
+  label: string,
+  other = unrelated,
+  parent = parentURI,
+) =>
+  `<div data-schema-version="10" data-citation-items="${encode([{ uris: [parent], itemData }])}"><p>${embedded('underline', annotation, quote)} ${citation(cite, label)} <em>My own comment</em></p><p>${other} ${ordinaryLink}</p></div>`;
 const originalHTML = noteHTML(encode(originalAnnotation), encode(originalCitation), 'Paper, p. 1');
 
 // This DOM boundary double exposes only the nodes in the fixture. The native Zotero
 // check exercises parsing the same kinds of nodes with Gecko's HTML parser.
 function documentForFixture(
   html: string,
+  link: typeof originalAnnotation,
   other: string,
   citationData: string,
   label: string,
@@ -60,7 +68,7 @@ function documentForFixture(
   const htmlDocument = {
     createElement(name: string) {
       assert.equal(name, 'template');
-      let annotation = encode(originalAnnotation);
+      let annotation = encode(link);
       let otherAnnotation = other;
       let cite = citationData;
       const citationLabel = { nodeType: 3, data: label };
@@ -111,9 +119,14 @@ function documentForFixture(
             withImage
               ? imageLink(otherAnnotation)
               : embedded('highlight', otherAnnotation, unrelatedText),
+            link.citationItem.uris[0],
           );
         },
         content: {
+          querySelector(selector: string) {
+            assert.equal(selector, 'img');
+            return withImage ? otherSpan : null;
+          },
           querySelectorAll(selector: string) {
             assert.match(selector, /data-annotation/u);
             return withImage && selector !== '[data-annotation]'
@@ -131,23 +144,34 @@ function documentForFixture(
 
 function fixture({
   betweenItems = false,
+  group = false,
   citationData = originalCitation,
   withImage = false,
 } = {}) {
+  const uri = group ? groupURI : itemURI;
+  const sourceItem = { uris: [uri('PARENT01')], locator: '1' };
+  const link = { ...originalAnnotation, attachmentURI: uri('OLDPDF01'), citationItem: sourceItem };
+  const cite = group ? { ...originalCitation, citationItems: [sourceItem] } : citationData;
   const other = encode(
-    betweenItems ? { ...originalAnnotation, annotationKey: 'UNPAIRED' } : unrelatedAnnotation,
+    group
+      ? originalAnnotation
+      : betweenItems
+        ? { ...originalAnnotation, annotationKey: 'UNPAIRED' }
+        : unrelatedAnnotation,
   );
   const label = citationData === originalCitation ? 'Paper, p. 1' : 'Other Work, p. 1';
   const html = noteHTML(
-    encode(originalAnnotation),
-    encode(citationData),
+    encode(link),
+    encode(cite),
     label,
     withImage ? imageLink(other) : embedded('highlight', other, unrelatedText),
+    uri('PARENT01'),
   );
   const note = {
     id: noteID,
     key: 'NOTE0001',
-    libraryID: 1,
+    libraryID: group ? 8 : 1,
+    isGroup: group,
     parentID: 9,
     title: 'Note fixture',
     html,
@@ -159,7 +183,7 @@ function fixture({
     date: '2026-11-07T12:00:00.000Z',
     sourceID: 1,
     targetID: 2,
-    libraryID: 1,
+    libraryID: note.libraryID,
     sourceKey: 'OLDPDF01',
     targetKey: 'NEWPDF01',
     ...(betweenItems ? { betweenItems: true } : {}),
@@ -256,8 +280,9 @@ function fixture({
   const service = new NoteCopyService(store, {
     withJournal: async (work) => work([structuredClone(record)]),
   });
-  const document = documentForFixture(html, other, encode(citationData), label, withImage);
+  const document = documentForFixture(html, link, other, encode(cite), label, withImage);
   return {
+    link,
     note,
     record,
     state,
@@ -450,20 +475,25 @@ test('the Zotero adapter handles false for a missing annotation or a note withou
   });
   const adapter = new ZoteroAdapter();
   assert.equal(await adapter.targetAnnotation(fixture().record, targetKey), null);
-  await assert.rejects(adapter.readNote(noteID), /Choose one child note in your personal library/u);
+  await assert.rejects(
+    adapter.readNote(noteID),
+    /Choose one child note in a personal or group library/u,
+  );
 });
 
-test('a new target parent after preview requires renewed confirmation of the destination', async (t) => {
-  const { note, record, service, preview, document, writes, store } = fixture({
-    betweenItems: true,
-  });
+function adapterFixture(t: TestContext, { group = true, withImage = false } = {}) {
+  const setup = fixture({ betweenItems: true, group, withImage });
+  const { note, record, store } = setup;
+  const library = { editable: true, isGroup: group, name: 'Research Team' };
+  const { libraryID } = note;
   const parent = (id: number, key: string, title: string) => ({
     id,
     key,
-    libraryID: 1,
+    libraryID,
     itemTypeID: id,
     getDisplayTitle: () => title,
     isRegularItem: () => true,
+    isEditable: () => true,
     isAttachment: () => false,
     toJSON: () => ({ key, title }),
   });
@@ -471,7 +501,7 @@ test('a new target parent after preview requires renewed confirmation of the des
     id,
     key,
     parentID,
-    libraryID: 1,
+    libraryID,
     attachmentFilename: filename,
     isPDFAttachment: () => true,
     isAttachment: () => true,
@@ -481,10 +511,23 @@ test('a new target parent after preview requires renewed confirmation of the des
   });
   const source = pdf(record.sourceID, record.sourceKey, note.parentID, 'old.pdf');
   const target = pdf(record.targetID, record.targetKey, 10, 'new.pdf');
+  const sourceParent = parent(note.parentID, 'PARENT01', 'Preprint');
+  const targetParent = parent(10, 'PARENT02', 'Published Paper');
+  const tags: { tag: string }[] = [];
+  const relations: Record<string, string[]> = {};
+  const child = Object.assign(note, {
+    isNote: () => true,
+    isEditable: () => true,
+    getNoteTitle: () => note.title,
+    getNote: () => note.html,
+    getTags: () => tags,
+    getRelations: () => relations,
+  });
   const items = new Map(
     [
-      parent(note.parentID, 'PARENT01', 'Preprint'),
-      parent(10, 'PARENT02', 'Published Paper'),
+      child,
+      sourceParent,
+      targetParent,
       parent(11, 'PARENT03', 'Published Paper'),
       source,
       target,
@@ -500,13 +543,31 @@ test('a new target parent after preview requires renewed confirmation of the des
     },
     Zotero: {
       DataDirectory: { dir: '/profile' },
-      Libraries: { userLibraryID: 1, get: () => ({ editable: true }) },
+      Libraries: { userLibraryID: 1, get: () => library },
+      Notes: { _editorInstances: [] },
       ItemTypes: { getLocalizedString: () => 'Article' },
       URI: {
-        getItemURI: ({ key }: { key: string }) => itemURI(key),
+        getItemURI: ({ key }: { key: string }) => (group ? groupURI(key) : itemURI(key)),
         getLocalUserURI: () => 'http://zotero.org/users/local/TESTUSER',
       },
       Items: {
+        getByLibraryAndKeyAsync: async (id: number, key: string) => {
+          assert.equal(id, libraryID);
+          assert.equal(key, targetKey);
+          const annotation = setup.state.annotation;
+          if (!annotation) return false;
+          return {
+            key,
+            libraryID,
+            parentID: target.id,
+            isAnnotation: () => true,
+            isAttachment: () => false,
+            annotationType: annotation.type,
+            annotationPageLabel: annotation.pageLabel,
+            annotationPosition: JSON.stringify(annotation.position),
+            toJSON: () => annotation,
+          };
+        },
         getAsync: async (id: number | number[]) =>
           Array.isArray(id)
             ? id.map((key) => items.get(key)).filter(Boolean)
@@ -518,7 +579,103 @@ test('a new target parent after preview requires renewed confirmation of the des
     for (const name of ['Zotero', 'PathUtils', 'IOUtils']) Reflect.deleteProperty(globalThis, name);
   });
   const adapter = new ZoteroAdapter();
+  store.readNote = adapter.readNote.bind(adapter);
   store.transferPDFs = adapter.transferPDFs.bind(adapter);
+  store.targetAnnotation = adapter.targetAnnotation.bind(adapter);
+  return { ...setup, library, source, target, sourceParent, targetParent, tags, relations };
+}
+
+test('a group copy keeps the source citation and ignores a personal URI with identical keys', async (t) => {
+  const { service, note, link, preview, document, writes, targetParent } = adapterFixture(t);
+  const original = note.html;
+  assert.equal((await service.choices(noteID)).operations.length, 1);
+  const review = await preview();
+  assert.deepEqual(review.rows, [
+    { text: quoteText, oldPage: '1', newPage: 'vii' },
+    { text: unrelatedText, oldPage: '1' },
+  ]);
+  await service.save(review, document);
+  assert.deepEqual(writes, [
+    {
+      id: noteID,
+      parentID: targetParent.id,
+      html: original.replace(
+        encode(link),
+        encode({
+          ...link,
+          attachmentURI: groupURI('NEWPDF01'),
+          annotationKey: targetKey,
+          position: newPosition,
+          pageLabel: 'vii',
+        }),
+      ),
+    },
+  ]);
+  assert.equal(note.html, original);
+});
+
+test('losing group write permission after preview prevents note creation', async (t) => {
+  const { service, library, preview, document, writes } = adapterFixture(t);
+  const review = await preview();
+  library.editable = false;
+  await assert.rejects(service.save(review, document), /permission to copy notes/u);
+  assert.deepEqual(writes, []);
+});
+
+test('a group copy requires a current source note and target annotation', async (t) => {
+  const { service, note, state, preview, document, writes } = adapterFixture(t);
+  const review = await preview();
+  state.annotation!.fingerprint = 'edited';
+  await assert.rejects(service.save(review, document), /transfer links changed/u);
+  const refreshed = await preview();
+  note.html += '<p>Edited after preview</p>';
+  await assert.rejects(service.save(refreshed, document), /note changed after the preview/u);
+  assert.deepEqual(writes, []);
+});
+
+test('editing group note tags or related items after preview prevents copying stale metadata', async (t) => {
+  const { service, tags, relations, preview, document, writes } = adapterFixture(t);
+  const review = await preview();
+  tags.push({ tag: 'Added after preview' });
+  await assert.rejects(service.save(review, document), /note changed after the preview/u);
+  const refreshed = await preview();
+  relations['dc:relation'] = [groupURI('RELATED1')];
+  await assert.rejects(service.save(refreshed, document), /note changed after the preview/u);
+  assert.deepEqual(writes, []);
+});
+
+for (const part of ['note', 'sourceParent', 'targetParent', 'source', 'target'] as const) {
+  test(`a different group for ${part} after preview prevents note creation`, async (t) => {
+    const setup = adapterFixture(t);
+    const review = await setup.preview();
+    setup[part].libraryID = 9;
+    await assert.rejects(
+      setup.service.save(review, setup.document),
+      /Choose one child note|no longer available/u,
+    );
+    assert.deepEqual(setup.writes, []);
+  });
+}
+
+test('a group transfer within one item is unavailable for note copying', async (t) => {
+  const { target, note, record, service, preview, writes } = adapterFixture(t);
+  target.parentID = note.parentID;
+  delete record.betweenItems;
+  assert.deepEqual((await service.choices(noteID)).operations, []);
+  await assert.rejects(preview(), /no longer available/u);
+  assert.deepEqual(writes, []);
+});
+
+test('a group note with an embedded image cannot be copied', async (t) => {
+  const { preview, writes } = adapterFixture(t, { withImage: true });
+  await assert.rejects(preview(), /embedded images/u);
+  assert.deepEqual(writes, []);
+});
+
+test('a new target parent after preview requires renewed confirmation of the destination', async (t) => {
+  const { note, service, preview, document, writes, source, target } = adapterFixture(t, {
+    group: false,
+  });
 
   const review = await preview();
   assert.equal(review.pdfs.target.parentID, 10);

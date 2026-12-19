@@ -214,11 +214,7 @@ export class TransferWindow {
       target?.groupName ? this.t('groupLibrary', { group: target.groupName }) : '',
     );
     this.el('cross-item-note-copy').hidden =
-      !source ||
-      !target ||
-      !!source.groupName ||
-      !!target.groupName ||
-      source.parentID === target.parentID;
+      !source || !target || source.parentID === target.parentID;
   }
   private languageState(): void {
     for (const locale of locales)

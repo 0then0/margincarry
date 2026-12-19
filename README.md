@@ -5,6 +5,7 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/0then0/margincarry/check.yml?branch=main&label=checks)](https://github.com/0then0/margincarry/actions/workflows/check.yml)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0.x-cc2936)](#requirements)
+[![Zotero Plugins grade](https://zoteroplugins.org/badge/margincarry.svg)](https://zoteroplugins.org/p/margincarry)
 
 MarginCarry is a Zotero plugin that carries your highlights and underlines from one PDF revision to the next. When a paper gets a second version, you compare each original passage with its proposed new location, choose what to keep, and confirm the write. The result is an ordinary Zotero annotation that keeps its comment, color, and tags.
 
@@ -62,7 +63,7 @@ Copies receive new annotation keys. Existing links in Zotero notes keep opening 
 
 ## Copy a note with links to the new PDF
 
-1. After transferring annotations, select one child note of the source item in your personal library. Open **Tools → MarginCarry: copy note with links to the new PDF…**.
+1. After transferring annotations, select one child note of the source item. In a group library, choose a note without embedded images and a transfer between two different items in that group. Open **Tools → MarginCarry: copy note with links to the new PDF…**.
 2. Choose a completed transfer and click **Preview links**. Review both items and PDFs, the page labels, and the note's destination. Links without a confirmed match keep their original destinations. Saving requires at least one confirmed match and a current preview.
 3. Click **Save a copy** to create a child note under the item holding the target PDF. Use **Show copied note** to find it. The original note stays under the source item.
 
@@ -90,7 +91,7 @@ The plugin stores one file, `margincarry/transfers.json`, in Zotero's data direc
 ## Limitations
 
 - Only native highlights and underlines on one page or on two adjacent pages are transferred. A header, footer, or page number between parts can prevent transfer. Word breaks at page edges require continuous reader order and manual confirmation. Ink, image, and note annotations, and selections longer than two adjacent pages, are outside this workflow.
-- Transfers between libraries and automatic version discovery are outside this workflow. The note-copy command works in the personal library.
+- Transfers between libraries and automatic version discovery are outside this workflow. Copying notes with embedded images or between PDFs of the same item requires a personal library.
 - Matching is exact. There is no fuzzy matching, no translation, and no OCR. A rewritten sentence is reported as not found rather than guessed.
 - The plugin uses internal Zotero reader APIs, so a future Zotero release can require an update. The manifest accepts Zotero 10.0.x only.
 - Very large pages may not preview; open the location in the reader instead.

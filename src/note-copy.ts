@@ -7,6 +7,8 @@ export interface NoteSnapshot {
   key: string;
   title: string;
   libraryID: number;
+  isGroup: boolean;
+  groupMetadata?: string;
   parentID: number;
   html: string;
   editorHTMLs: string[];
@@ -223,6 +225,8 @@ export class NoteCopyService {
       throw new Error('The selected transfer is no longer available for this note.');
 
     const template = parseNoteHTML(document, note.html);
+    if (note.isGroup && template.content.querySelector('img'))
+      throw new Error('Group notes with embedded images cannot be copied.');
     const rows: PreviewRow[] = [];
     const annotationFingerprints: string[] = [];
     const sameItem = pdfs.source.parentID === pdfs.target.parentID;

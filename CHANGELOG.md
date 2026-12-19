@@ -2,6 +2,12 @@
 
 Notable changes to MarginCarry are recorded here. Released entries describe the corresponding published artifact; later documentation changes do not create a new release.
 
+## [Unreleased]
+
+### Added
+
+- Copy one child note without embedded images after transferring annotations between two items in the same writable group library. Confirmed links open the target PDF. Citations keep the source item and page number.
+
 ## [0.8.0] - 2026-12-03
 
 ### Added
