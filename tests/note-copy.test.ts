@@ -739,3 +739,23 @@ test('an annotation whose second-page rectangles are invalid is left unlinked', 
     assert.equal(review.html, originalHTML);
   }
 });
+
+test('a split highlight keeps its original link alongside a relinked underline', async () => {
+  const { record, service, preview, document, writes } = fixture({ betweenItems: true });
+  for (const [index, key] of ['PART0001', 'PART0002'].entries()) {
+    record.created.push({ sourceKey: 'UNPAIRED', key, fingerprint: key });
+    record.copies.push({
+      ...record.copies[0]!,
+      type: 'highlight',
+      sourceKey: 'UNPAIRED',
+      key,
+      position: { pageIndex: index, rects: [[10, 20, 30, 40]] },
+    });
+  }
+  const result = await preview();
+  assert.equal(result.rows[0]!.newPage, 'vii');
+  assert.deepEqual(result.rows[1], { oldPage: '1', text: unrelatedText, split: true });
+  await service.save(result, document);
+  assert.ok(writes[0]!.html.includes(encode({ ...originalAnnotation, annotationKey: 'UNPAIRED' })));
+  assert.doesNotMatch(writes[0]!.html, /PART000/);
+});

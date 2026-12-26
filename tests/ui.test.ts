@@ -227,6 +227,7 @@ interface Scenario {
   positions?: Position[];
   /** Index of a new page that the host returned only partly. */
   partial?: number;
+  footers?: boolean;
   betweenItems?: boolean;
   sameNames?: boolean;
   groupName?: string;
@@ -293,6 +294,11 @@ async function fixture(locale: Locale = 'en', scenario?: Scenario) {
     text === undefined ? [pageOf([glyph])] : [text].flat().map((t, i) => pageOf(glyphs(t), i));
   const oldPages = pagesOf(scenario?.old);
   const newPages = pagesOf(scenario?.new);
+  if (scenario?.footers)
+    for (const p of newPages) {
+      const rect = [10, 40, 17, 50];
+      Object.assign(p.chars.at(-1)!, { rect, inlineRect: rect });
+    }
   if (scenario?.partial !== undefined)
     Object.assign(newPages[scenario.partial]!, { partial: true });
   const source = {
@@ -818,4 +824,45 @@ test('a candidate whose second page was only partly extracted cannot be accepted
   el('accept-unique').onclick!();
   assert.equal(el('selected-count').textContent, 'Selected to write: 0');
   assert.equal(el('apply').disabled, true);
+});
+
+test('numbered gap preview requires a fresh manual choice and counts both copies', async () => {
+  const { el, release, until, applied, confirmations } = await fixture('en', {
+    old: 'alpha beta',
+    new: ['alpha\n1', 'beta\n2'],
+    quotes: ['alpha beta'],
+    footers: true,
+  });
+  release();
+  el('analyze').onclick!();
+  await until(() => el('cancel').disabled);
+  assert.equal(el('candidates').value, '');
+  assert.equal(el('accept').disabled, true);
+  const choice = el('candidates').children[1]!.value;
+  const choose = async () => {
+    el('candidates').value = choice;
+    el('candidates').onchange!();
+    await until(() => !el('accept').disabled);
+  };
+  await choose();
+  assert.match(el('split-info').textContent, /“1”.*Two highlights.*first.*comment and tags/);
+  assert.match(el('target-context').textContent, /Page 1 · 【alpha】\nPage 2 · 【beta】/);
+  assert.equal(el('target-preview').src, 'data:image/png;base64,fixture2-0');
+  assert.equal(el('target-next-preview').src, 'data:image/png;base64,fixture2-1');
+  el('accept-unique').onclick!();
+  assert.equal(el('apply').disabled, true);
+  el('accept').onclick!();
+  assert.equal(el('selected-count').textContent, 'Selected to write: 2');
+  el('candidates').value = '';
+  el('candidates').onchange!();
+  assert.equal(el('apply').disabled, true);
+  assert.equal(el('split-info').hidden, true);
+  await choose();
+  el('accept').onclick!();
+  el('apply').onclick!();
+  await until(() => applied.length === 1);
+  assert.match(confirmations[0]!, /Apply 2/);
+  assert.deepEqual(applied[0], [
+    { sourceKey: 'ANN0', candidateID: choice, manuallyConfirmed: true },
+  ]);
 });

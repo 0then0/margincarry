@@ -54,6 +54,7 @@ interface PreviewRow {
   oldPage?: string;
   newPage?: string;
   image?: true;
+  split?: true;
 }
 
 export interface NoteCopyPreview {
@@ -258,6 +259,14 @@ export class NoteCopyService {
       )
         continue;
       const pairs = record.created.filter((entry) => entry?.sourceKey === data.annotationKey);
+      if (
+        highlight &&
+        pairs.length === 2 &&
+        pairs[0]?.key !== pairs[1]?.key &&
+        record.copies.filter((c) => c.sourceKey === data.annotationKey && c.type === 'highlight')
+          .length === 2
+      )
+        row.split = true;
       const pair = pairs[0];
       if (
         pairs.length !== 1 ||

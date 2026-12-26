@@ -266,3 +266,99 @@ export function sourceRange(
   if (normalize(text).text !== normalize(quote).text) throw new Error(disagree);
   return { start, end, next: { start: nextStart, end: nextEnd } };
 }
+
+/** One complete outer line, separated vertically from all other text, in the outer 10% of the crop box. */
+function marginNumber(page: Page, top: boolean) {
+  const { chars, viewBox: box } = page;
+  if (page.partial || !validRect(box)) return null;
+  const ends = (g: Page['chars'][number] | undefined) =>
+    g?.lineBreakAfter || g?.paragraphBreakAfter;
+  let cut = top ? chars.findIndex(ends) : chars.length - 2;
+  while (cut >= 0 && !ends(chars[cut])) cut--;
+  if (cut < 0 || cut === chars.length - 1) return null;
+  const digits = top ? chars.slice(0, cut + 1) : chars.slice(cut + 1);
+  const rest = top ? chars.slice(cut + 1) : chars.slice(0, cut + 1);
+  const first = digits[0]?.rect,
+    last = digits.at(-1)?.rect;
+  if (!first || !last) return null;
+  const width = box[2] - box[0],
+    height = box[3] - box[1];
+  const y = (first[1] + first[3]) / 2;
+  let bottom = first[1],
+    upper = first[3];
+  for (const [i, g] of digits.entries()) {
+    const r = g.rect;
+    const previous = digits[i - 1]?.rect;
+    if (
+      !/^[0-9]+$/u.test(g.c) ||
+      g.ignorable ||
+      g.diagonal ||
+      g.rotation ||
+      !validRect(r) ||
+      r[0] < box[0] ||
+      r[2] > box[2] ||
+      r[1] < box[1] ||
+      r[3] > box[3] ||
+      r[1] >= y ||
+      r[3] <= y ||
+      // Separate columns can arrive without a space in the reader stream.
+      (previous && (r[0] <= previous[0] || Math.abs(r[0] - previous[2]) > (r[3] - r[1]) / 2)) ||
+      (i < digits.length - 1 && g.spaceAfter) ||
+      (top ? box[3] - r[1] : r[3] - box[1]) > height * 0.1
+    )
+      return null;
+    bottom = Math.min(bottom, r[1]);
+    upper = Math.max(upper, r[3]);
+  }
+  if (rest.some((g) => !validRect(g.rect) || (top ? g.rect[3] >= bottom : g.rect[1] <= upper)))
+    return null;
+  const text = digits.map((g) => g.c).join('');
+  if (!Number.isSafeInteger(Number(text)) || Number(text) < 1) return null;
+  return {
+    text,
+    count: digits.length,
+    x: ((first[0] + last[2]) / 2 - box[0]) / width,
+    y: (y - box[1]) / height,
+  };
+}
+
+interface PageRange {
+  page: Page;
+  start: number;
+  end: number;
+}
+
+/** Check the entire physical gap, including isolated and reader-suppressed glyphs. */
+export function numberedGap(head: PageRange, tail: PageRange) {
+  const first = head.page,
+    next = tail.page;
+  const leftGlyphs = pageText(first).glyphAt,
+    rightGlyphs = pageText(next).glyphAt;
+  const left = leftGlyphs[head.end - 1],
+    right = rightGlyphs[tail.start];
+  if (left === undefined || right === undefined || next.index !== first.index + 1) return null;
+  const trailing = first.chars.length - 1 - left;
+  if ((trailing === 0) === (right === 0)) return null;
+  const top = right > 0;
+  const a = marginNumber(first, top),
+    b = marginNumber(next, top);
+  if (
+    !a ||
+    !b ||
+    Number(b.text) !== Number(a.text) + 1 ||
+    Math.abs(a.x - b.x) > 0.05 ||
+    Math.abs(a.y - b.y) > 0.02 ||
+    (top ? right !== b.count : trailing !== a.count)
+  )
+    return null;
+  // Neither highlight may use the corroborating number to complete its quote.
+  const from = leftGlyphs[head.start],
+    to = rightGlyphs[tail.end - 1];
+  if (
+    from === undefined ||
+    to === undefined ||
+    (top ? from < a.count : to >= next.chars.length - b.count)
+  )
+    return null;
+  return { skipped: top ? b.text : a.text, pageLabel: top ? next.label : first.label };
+}

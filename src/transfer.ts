@@ -1,4 +1,14 @@
-import type { Copy, Created, Plan, Selection, Snapshot, Store, TransferRecord } from './model.ts';
+import { preparePage, propose } from './matching.ts';
+import type {
+  Candidate,
+  Copy,
+  Created,
+  Plan,
+  Selection,
+  Snapshot,
+  Store,
+  TransferRecord,
+} from './model.ts';
 
 export function snapshotEqual(a: Snapshot, b: Snapshot): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -68,7 +78,7 @@ export class TransferService {
     return records;
   }
 
-  private async validateReviewedPair(plan: Plan): Promise<void> {
+  private async validateReviewedPair(plan: Plan, splits: Map<string, Candidate>): Promise<void> {
     try {
       const [source, target] = await this.store.pair(plan.source.id, plan.target.id);
       if (source.parentID !== plan.source.parentID || target.parentID !== plan.target.parentID)
@@ -77,6 +87,29 @@ export class TransferService {
         );
       if (!snapshotEqual(source, plan.source) || !snapshotEqual(target, plan.target))
         throw new Error('PDF or annotations changed since analysis. Recalculate the plan.');
+      if (!splits.size) return;
+      if (
+        source.groupName !== undefined ||
+        target.groupName !== undefined ||
+        !this.store.reviewedPages
+      )
+        throw new Error('Selected proposal has no verified geometry.');
+      const old = await this.store.reviewedPages(source.id);
+      const pages = await this.store.reviewedPages(target.id);
+      const prepared = new Map(pages.map((page) => [page.index, preparePage(page)]));
+      for (const [key, reviewed] of splits) {
+        const original = source.annotations.find((a) => a.key === key);
+        if (!original) throw new Error('Selected proposal has no verified geometry.');
+        const index = original.position.pageIndex;
+        const current = propose(original, old[index], pages, 200, prepared, old[index + 1])
+          .candidates[0];
+        if (
+          !current?.split ||
+          current.id !== reviewed.id ||
+          JSON.stringify(current.split) !== JSON.stringify(reviewed.split)
+        )
+          throw new Error('The two highlights could not be verified again. Run analysis again.');
+      }
     } catch (error) {
       plan.state = 'failed';
       throw error;
@@ -99,14 +132,14 @@ export class TransferService {
         r.targetFile.hash === plan.target.file.hash,
     )) {
       for (const original of record.originals) {
+        if (!selectedKeys.has(original.key)) continue;
         const current = plan.source.annotations.find((a) => a.key === original.key);
-        const copy = record.created.find((c) => c.sourceKey === original.key);
-        if (
-          current?.fingerprint === original.fingerprint &&
-          selectedKeys.has(original.key) &&
-          copy &&
-          (await this.store.fingerprint(record.libraryID, copy.key)) !== null
-        ) {
+        const copies = record.created.filter((copy) => copy.sourceKey === original.key);
+        // A metadata edit changes the fingerprint but would recreate the same split quote.
+        const sameSplit = copies.length === 2 && current?.text === original.text;
+        if (!sameSplit && current?.fingerprint !== original.fingerprint) continue;
+        for (const copy of copies) {
+          if ((await this.store.fingerprint(record.libraryID, copy.key)) === null) continue;
           throw new Error(
             `Source annotation ${original.key} was already transferred. Undo that operation before copying it again.`,
           );
@@ -129,31 +162,45 @@ export class TransferService {
       if (records.some((r) => r.id === plan.id && r.status !== 'failed'))
         throw new Error('This plan has already been applied.');
       const seen = new Set<string>();
-      const copies: Copy[] = selections.map((selection) => {
+      const splits = new Map<string, Candidate>();
+      const copies = selections.flatMap((selection): Copy[] => {
         if (seen.has(selection.sourceKey))
           throw new Error('One source annotation cannot select multiple occurrences.');
         seen.add(selection.sourceKey);
         const proposal = plan.proposals.find((p) => p.source.key === selection.sourceKey);
         const candidate = proposal?.candidates.find((c) => c.id === selection.candidateID);
-        if (
-          !proposal ||
-          !candidate?.position ||
-          !['highlight', 'underline'].includes(proposal.source.type)
-        )
+        if (!proposal || !candidate || !['highlight', 'underline'].includes(proposal.source.type))
           throw new Error('Selected proposal has no verified geometry.');
         if (candidate.hyphenation?.length && selection.manuallyConfirmed !== true)
           throw new Error('Choose and accept the word-break candidate before applying.');
-        return {
-          key: this.store.newKey(),
-          sourceKey: proposal.source.key,
-          type: proposal.source.type as 'highlight' | 'underline',
-          text: candidate.text.replace(/\s+/gu, ' ').trim(),
-          comment: proposal.source.comment,
-          color: proposal.source.color,
-          tags: [...proposal.source.tags],
-          position: candidate.position,
-          pageLabel: candidate.pageLabel,
-        };
+        const source = proposal.source;
+        if (candidate.split) {
+          if (selection.manuallyConfirmed !== true)
+            throw new Error('Check both pages and confirm the two highlights manually.');
+          if (
+            source.type !== 'highlight' ||
+            source.external ||
+            JSON.stringify(source) !==
+              JSON.stringify(plan.source.annotations.find((a) => a.key === source.key))
+          )
+            throw new Error('Selected proposal has no verified geometry.');
+          splits.set(source.key, candidate);
+        }
+        const parts = candidate.split?.parts ?? [candidate];
+        return parts.map((part, index) => {
+          if (!part.position) throw new Error('Selected proposal has no verified geometry.');
+          return {
+            key: this.store.newKey(),
+            sourceKey: source.key,
+            type: source.type as Copy['type'],
+            text: part.text.replace(/\s+/gu, ' ').trim(),
+            comment: index ? '' : source.comment,
+            color: source.color,
+            tags: index ? [] : [...source.tags],
+            position: part.position,
+            pageLabel: part.pageLabel,
+          };
+        });
       });
       const record: TransferRecord = {
         schema: 1,
@@ -174,7 +221,7 @@ export class TransferService {
       };
       // Local write-ahead journal joins the file and Zotero transaction across crashes.
       await this.store.transaction(async () => {
-        await this.validateReviewedPair(plan);
+        await this.validateReviewedPair(plan, splits);
         await this.rejectRepeats(records, plan, seen);
         records.push(record);
         await this.store.writeJournal(records);

@@ -16,7 +16,8 @@ Nothing is written until you confirm. The original annotations and PDF files sta
 ## Features
 
 - Transfers native highlights and underlines between two PDFs in one personal or group library, including a preprint and published article saved as separate items.
-- Shows the original and the proposed location on the actual PDF pages, and opens either in the Zotero reader. A passage that runs over a page break is shown, opened, and transferred as one annotation on its two pages.
+- Shows the original and the proposed location on the actual PDF pages, and opens either in the Zotero reader. A continuous passage across two pages stays one annotation.
+- In a personal library, a confirmed page number between the two parts of a highlight can be skipped. Review both pages and the number, then choose **Accept both highlights**. Both copies keep the color. Only the first gets the comment and tags.
 - Shows possible word breaks introduced or removed during layout changes. Review the indicated hyphen and choose the exact location before accepting.
 - Matches text exactly: only Unicode normalization and whitespace differences are tolerated, so a changed number or a negated sentence is never moved silently.
 - Flags quotes that survive only inside a different word or number, such as `cat` in `concatenate` or `41.0` in `41.03`, and keeps them out of bulk selection.
@@ -53,7 +54,7 @@ The menu and the window follow Zotero's language. Other languages fall back to E
 3. Click **Find proposals**. Every annotation of the old PDF gets an outcome. You can cancel at any time before writing.
 4. Select an annotation in the list and compare the two previews, the quoted text, and the surrounding context. Use the reader buttons to look at either location in context.
 5. Click **Accept proposal** to add it to the set, or **Skip**. When a quote has several possible locations you must choose one yourself.
-6. **Select unique proposals** accepts every proposal that has exactly one well-founded location. Review the set it builds before you continue.
+6. **Select unique proposals** accepts every proposal that has exactly one well-founded location. It skips proposals for two separate highlights. Choose the location manually to see both highlighted pages.
 7. Check the list under **Selected to write**, click **Apply selected**, and confirm. The confirmation names both attachments for group transfers and transfers between different items. For a group transfer it also names the group, and Zotero attributes the copies to the current user. MarginCarry keeps both records, their attachments, and the source annotations in place. A moved attachment or lost write access stops the transfer before it creates copies.
 8. **Undo last transfer** moves only that transfer's copies to the Zotero Trash. The copies also disappear from an open reader. If write access has changed or any copy was edited, moved, or deleted, Undo stops and keeps the journal entry. [Screenshot after Undo](docs/images/undo.png)
 
@@ -64,7 +65,7 @@ Copies receive new annotation keys. Existing links in Zotero notes keep opening 
 ## Copy a note with links to the new PDF
 
 1. After transferring annotations, select one child note of the source item. In a group library, choose a note without embedded images and a transfer between two different items in that group. Open **Tools → MarginCarry: copy note with links to the new PDF…**.
-2. Choose a completed transfer and click **Preview links**. Review both items and PDFs, the page labels, and the note's destination. Links without a confirmed match keep their original destinations. Saving requires at least one confirmed match and a current preview.
+2. Choose a completed transfer and click **Preview links**. Review both items and PDFs, the page labels, and the note's destination. Links without a confirmed match keep their original destinations. The preview explains when one original highlight has two copies and the link must keep pointing to the original. Saving requires at least one confirmed match and a current preview.
 3. Click **Save a copy** to create a child note under the item holding the target PDF. Use **Show copied note** to find it. The original note stays under the source item.
 
 In the copy, **Show on Page** (**Go to Page** in Zotero 10.0.9) on a relinked highlight or underline opens it in the target PDF. For a transfer between items, **Show Item** on the citation opens the source item, and the citation keeps its original page number. Within the same item, matching citations use the target page label. The quoted text, comments, formatting, and other links are preserved. [Zotero's note editor documentation](https://www.zotero.org/support/pdf_reader#working_with_annotations_in_notes).
@@ -75,10 +76,10 @@ In the copy, **Show on Page** (**Go to Page** in Zotero 10.0.9) on a relinked hi
 
 - **Unique candidate**: the quote was found once, or one occurrence matches the complete available context. Look at the preview before accepting.
 - **Multiple candidates**: the quote occurs several times and the context does not decide. Nothing is preselected; choose the right occurrence. Changing your choice cancels the earlier acceptance. [Example](docs/images/ambiguous.png).
-- **Doubtful candidate**: the quote exists only as part of a longer word or number, or inside a different word than in the old PDF. It is listed with a warning, never recommended, and skipped by **Select unique proposals**. You can still select it by hand after checking the preview.
+- **Doubtful candidate**: a word or number boundary changed, a hyphen needs review, or a page number separates two proposed highlights. It is listed with a warning, never recommended, and skipped by **Select unique proposals**. You can still select it by hand after checking the preview.
 - **Not found**: the quote no longer exists. If a number changed from `41.0` to `41.2`, the highlight is not moved onto the new number. [Example](docs/images/not-found.png).
 - **Unsupported**: another annotation type, a selection that is not continuous (including one whose two parts at a page break have other text between them), or text that does not agree with its position.
-- **Processing error**: the text was found but the PDF page data does not allow a reliable position, or extraction failed. This includes a quote that crosses a page break in the new PDF with a header, footer, or page number between its two parts; the reason is shown and nothing is recommended.
+- **Processing error**: the text was found but the PDF page data does not allow a reliable position, or extraction failed. This includes a quote that crosses a page break in the new PDF with a header, footer, or unverified page number between its two parts; the reason is shown and nothing is recommended.
 
 [How matching works](docs/how-it-works.md) describes the rules in detail, including word and number boundaries and what is deliberately not guessed.
 

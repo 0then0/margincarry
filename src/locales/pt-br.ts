@@ -19,6 +19,13 @@ export const ui: Record<UiKey, string> = {
     'As citações de {item} continuam apontando para esse item e mantêm as páginas originais.',
   noteCopySameItemCitations:
     'As citações correspondentes de {item} usam as páginas do PDF de destino.',
+  splitMethod: 'dois destaques',
+  acceptSplit: 'Aceitar os dois destaques',
+  splitPart: 'Pág. {page} · 【{text}】',
+  splitInfo:
+    'O número “{number}” da página {page} será ignorado. Serão criados dois destaques. Apenas o primeiro receberá o comentário e as etiquetas.',
+  noteCopySplit:
+    'Pág. {page} · O link original será mantido porque a citação foi dividida em dois destaques · {text}',
   noteCopyNoPair: 'p. {page} · Sem correspondência confirmada, link original mantido · {text}',
   noteCopyCreated: 'A cópia da nota foi salva.',
   subtitle: 'Suas anotações em uma nova versão do PDF. Revise cada posição antes de gravar.',
@@ -138,6 +145,14 @@ export const ui: Record<UiKey, string> = {
 };
 
 export const messages: Record<Message, string> = {
+  'Part of the quote occurs more than once. The two highlights cannot be placed reliably.':
+    'Parte da citação se repete. Não é possível localizar os dois destaques com segurança.',
+  'Check both pages and confirm the two highlights manually.':
+    'Confira as duas páginas e confirme manualmente os dois destaques.',
+  'The two highlights could not be verified again. Run analysis again.':
+    'Não foi possível verificar novamente os dois destaques. Repita a análise.',
+  'Several ways to split the quote were found. No highlights can be created.':
+    'Há mais de uma forma de dividir a citação. Não é possível criar os destaques.',
   'Choose one child note in a personal or group library.':
     'Selecione uma nota filha em uma biblioteca pessoal ou de grupo.',
   'You do not have permission to copy notes in this library.':

@@ -58,6 +58,27 @@ export class TransferWindow {
       ? [first, { pageIndex: position.pageIndex + 1, rects: position.nextPageRects }]
       : [first];
   }
+  private targetParts(c = this.chosen()): Position[] {
+    return (
+      c?.split?.parts.map((part) => part.position) ?? (c?.position ? this.parts(c.position) : [])
+    );
+  }
+  private canAccept(): boolean {
+    const candidate = this.chosen();
+    if (this.applying || this.controller || this.plan?.state !== 'review') return false;
+    if (!candidate?.split) return !!candidate?.position;
+    return ['target-preview', 'target-next-preview'].every(
+      (id) => !!this.el<HTMLImageElement>(id).src,
+    );
+  }
+  private copyCount(): number {
+    let count = this.accepted.size;
+    for (const p of this.plan?.proposals ?? []) {
+      const selection = this.accepted.get(p.source.key);
+      if (selection && p.candidates.some((c) => c.id === selection.candidateID && c.split)) count++;
+    }
+    return count;
+  }
   private sourcePages(p: Proposal): string {
     const first = p.source.pageLabel ?? p.source.position.pageIndex + 1;
     return p.source.position.nextPageRects?.length
@@ -118,7 +139,7 @@ export class TransferWindow {
           this.plan ? this.t('analyzed', { count: this.plan.proposals.length }) : this.t('ready'),
         );
         if (this.plan?.state === 'applied')
-          this.text('apply-result', this.t('applied', { count: this.accepted.size }));
+          this.text('apply-result', this.t('applied', { count: this.copyCount() }));
       });
     }
     this.choices = await this.adapter.choices(ids);
@@ -243,7 +264,7 @@ export class TransferWindow {
       this.reviewSet();
       const reviewing = this.plan?.state === 'review';
       this.el<HTMLButtonElement>('accept-unique').disabled = !reviewing;
-      this.el<HTMLButtonElement>('accept').disabled = !reviewing || !this.chosen()?.position;
+      this.el<HTMLButtonElement>('accept').disabled = !this.canAccept();
       this.el<HTMLButtonElement>('skip').disabled = !reviewing || !this.current();
       this.el<HTMLSelectElement>('candidates').disabled =
         !reviewing || !this.current()?.candidates.length;
@@ -347,6 +368,7 @@ export class TransferWindow {
         new: this.candidatePages(c),
         text: c.text.replaceAll(PAGE_BREAK, ' ').slice(0, 110),
       });
+      if (c.split) line.textContent += ` · ${this.t('splitMethod')}`;
       const remove = this.win.document.createElement('button');
       remove.className = 'remove';
       remove.textContent = this.t('remove');
@@ -361,7 +383,7 @@ export class TransferWindow {
       line.append(remove);
       review.append(line);
     }
-    this.text('selected-count', this.t('selected', { count: this.accepted.size }));
+    this.text('selected-count', this.t('selected', { count: this.copyCount() }));
     this.el<HTMLButtonElement>('apply').disabled =
       this.applying || !this.accepted.size || this.plan?.state !== 'review';
   }
@@ -407,7 +429,7 @@ export class TransferWindow {
     for (const [index, c] of p.candidates.entries()) {
       const option = this.win.document.createElement('option');
       option.value = c.id;
-      option.textContent = `${p.candidates.length > 1 ? this.t('variant', { index: index + 1 }) : ''}${this.t(c.nextPage ? 'candidatePages' : 'candidate', { page: this.candidatePages(c), method: this.t(c.hyphenation ? 'hyphenation' : c.method) })}${c.contextMatches ? this.t('contextMatch') : ''}${boundaryDiffers(c) ? this.t('boundaryDiffers') : ''}${c.geometryError ? this.t('noGeometry') : ''}`;
+      option.textContent = `${p.candidates.length > 1 ? this.t('variant', { index: index + 1 }) : ''}${this.t(c.nextPage ? 'candidatePages' : 'candidate', { page: this.candidatePages(c), method: this.t(c.split ? 'splitMethod' : c.hyphenation ? 'hyphenation' : c.method) })}${c.contextMatches ? this.t('contextMatch') : ''}${boundaryDiffers(c) ? this.t('boundaryDiffers') : ''}${c.geometryError ? this.t('noGeometry') : ''}`;
       select.append(option);
     }
     select.value =
@@ -431,8 +453,7 @@ export class TransferWindow {
     });
     for (const [index, id] of ['open-target', 'open-target-next'].entries())
       this.el(id).onclick = this.handle(async () => {
-        const position = this.chosen()?.position,
-          part = position && this.parts(position)[index];
+        const part = this.targetParts()[index];
         if (part && this.plan) await this.adapter.navigate(this.plan.target.id, part);
       });
     await this.previews();
@@ -443,11 +464,17 @@ export class TransferWindow {
       plan = this.plan;
     if (!p || !plan) return;
     const version = ++this.previewVersion;
-    this.el<HTMLButtonElement>('accept').disabled =
-      this.applying || !c?.position || plan.state !== 'review';
-    this.el<HTMLButtonElement>('open-target').disabled = !c?.position;
+    const targetParts = this.targetParts(c);
+    this.text('accept', this.t(c?.split ? 'acceptSplit' : 'accept'));
+    this.el('split-info').hidden = !c?.split;
+    this.text(
+      'split-info',
+      c?.split ? this.t('splitInfo', { number: c.split.skipped, page: c.split.pageLabel }) : '',
+    );
+    this.el<HTMLButtonElement>('accept').disabled = !!c?.split || !this.canAccept();
+    this.el<HTMLButtonElement>('open-target').disabled = !targetParts.length;
     this.el('open-target-next').hidden = !c?.nextPage;
-    this.el<HTMLButtonElement>('open-target-next').disabled = !c?.position;
+    this.el<HTMLButtonElement>('open-target-next').disabled = !targetParts.length;
     this.text(
       'target-page',
       c
@@ -467,9 +494,13 @@ export class TransferWindow {
     );
     this.text(
       'target-context',
-      c
-        ? `${c.prefix}【${(c.printedText ?? c.text).replaceAll(PAGE_BREAK, '\n')}】${c.suffix}`
-        : '',
+      c?.split
+        ? c.split.parts
+            .map((part) => this.t('splitPart', { page: part.pageLabel, text: part.text }))
+            .join('\n')
+        : c
+          ? `${c.prefix}【${(c.printedText ?? c.text).replaceAll(PAGE_BREAK, '\n')}】${c.suffix}`
+          : '',
     );
     for (const side of ['source', 'target'] as const) {
       const details = c?.hyphenation?.filter((j) => j.side === side) ?? [];
@@ -477,8 +508,7 @@ export class TransferWindow {
       this.el(`${side}-hyphens`).hidden = !details.length;
     }
     this.text('geometry', c?.geometryError ? this.l10n.message(c.geometryError) : '');
-    const sourceParts = this.parts(p.source.position),
-      targetParts = c?.position ? this.parts(c.position) : [];
+    const sourceParts = this.parts(p.source.position);
     // A selection crossing a page break shows both pages. A candidate without a verified position
     // still shows that a second page is involved, with the reason instead of an image.
     this.el('source-next').hidden = sourceParts.length < 2;
@@ -526,16 +556,17 @@ export class TransferWindow {
       }
     }
     await Promise.all(jobs);
+    if (c?.split && version === this.previewVersion && !this.closed)
+      this.el<HTMLButtonElement>('accept').disabled = !this.canAccept();
   }
   private accept(): void {
     const p = this.current(),
       c = this.chosen();
-    if (this.applying || this.controller || !p || !c?.position || this.plan?.state !== 'review')
-      return;
+    if (!p || !c || !this.canAccept()) return;
     this.accepted.set(p.source.key, {
       sourceKey: p.source.key,
       candidateID: c.id,
-      ...(c.hyphenation ? { manuallyConfirmed: true } : {}),
+      ...(c.split || c.hyphenation ? { manuallyConfirmed: true } : {}),
     });
     this.skipped.delete(p.source.key);
     this.renderList();
@@ -554,7 +585,7 @@ export class TransferWindow {
     const selections = [...this.accepted.values()];
     const { source, target } = this.plan;
     const pair = [source, target];
-    const count = selections.length;
+    const count = this.copyCount();
     const prompt =
       !target.groupName && source.parentID === target.parentID
         ? this.t('applyConfirm', { count, title: target.title })

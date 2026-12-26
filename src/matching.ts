@@ -3,6 +3,7 @@ import {
   coversGlyph,
   crossPagePosition,
   GAP_ERROR,
+  numberedGap,
   REVERSE_ERROR,
   rangePosition,
   selectedRange,
@@ -18,6 +19,7 @@ import {
   pageJoin,
   type Reading,
   readings,
+  SOFT_HYPHEN,
 } from './hyphenation.ts';
 import type { Annotation, Candidate, HyphenJoin, Page, Position, Proposal } from './model.ts';
 import type { MappedText, PageText } from './text.ts';
@@ -53,7 +55,7 @@ export interface PreparedPage {
   lead: Cut | null;
   /** Where a selection continuing on the next page ends: the last selectable glyph. */
   trail: Cut | null;
-  /** Starts of the next three lines and ends of the previous three: only to explain a refusal. */
+  /** Starts of the next three lines and ends of the previous three: used to inspect interruptions. */
   leadLines: Cut[];
   trailLines: Cut[];
   /** Hyphens that divide a word between two lines of this page. */
@@ -108,9 +110,9 @@ export function preparePage(page: Page): PreparedPage {
 export function boundaryDiffers(c: Candidate): boolean {
   return [c.boundary.left, c.boundary.right].some((v) => v === 'expanded' || v === 'changed');
 }
-/** A candidate that is listed but never recommended: a changed boundary or a hyphen reading. */
+/** A candidate that is listed but never recommended: a changed boundary, a hyphen reading or two separate highlights. */
 export function doubtful(c: Candidate): boolean {
-  return boundaryDiffers(c) || !!c.hyphenation?.length;
+  return !!c.split || boundaryDiffers(c) || !!c.hyphenation?.length;
 }
 
 function describe(
@@ -174,6 +176,45 @@ interface Span {
   last?: number;
 }
 
+function splitHighlight(
+  [a, b]: [Span, Span],
+  quote: string,
+  pages: Page[],
+  prepare: (page: Page) => PreparedPage,
+): Candidate['split'] {
+  const gap = numberedGap(a, b);
+  if (!gap) return;
+  const part = ({ page, prep, start, end }: Span) => {
+    const text = prep.raw.slice(start, end);
+    const position = rangePosition(page, start, end);
+    const back = selectedRange(page, position.rects, new Set());
+    if (back.start !== start || back.end !== end) throw new Error(REVERSE_ERROR);
+    return { text, position, pageLabel: page.label };
+  };
+  const first = part(a),
+    second = part(b);
+  if (
+    ['-', '‐', SOFT_HYPHEN].some((mark) => first.text.trimEnd().endsWith(mark)) ||
+    normalize(first.text + PAGE_BREAK + second.text).text !== normalize(quote).text
+  )
+    return;
+  for (const { text } of [first, second]) {
+    const needle = normalize(text).text;
+    let found = false;
+    for (const page of pages) {
+      const { mapped } = prepare(page);
+      const offset = mapped.text.indexOf(needle);
+      if (offset < 0) continue;
+      if (found || mapped.text.includes(needle, offset + 1))
+        throw new Error(
+          'Part of the quote occurs more than once. The two highlights cannot be placed reliably.',
+        );
+      found = true;
+    }
+  }
+  return { ...gap, parts: [first, second] };
+}
+
 type TargetJoin = { value: Join; reading: HyphenJoin['reading']; part: 0 | 1 };
 
 function* spaceSplits(text: string) {
@@ -217,6 +258,7 @@ export function propose(
   limit = 200,
   prepared?: ReadonlyMap<number, PreparedPage>,
   oldNext?: Page,
+  personal = true,
 ): Proposal {
   const result: Proposal = {
     source,
@@ -367,7 +409,7 @@ export function propose(
   const add = (
     spans: [Span] | [Span, Span],
     needle: Needle,
-    geometry: (include: ReadonlySet<number>, nextInclude?: ReadonlySet<number>) => Position,
+    geometry?: (include: ReadonlySet<number>, nextInclude?: ReadonlySet<number>) => Position,
     join?: TargetJoin,
   ) => {
     const [first, second] = spans,
@@ -424,8 +466,11 @@ export function propose(
     let position = null,
       geometryError = null;
     try {
-      position = geometry(include, nextInclude);
-      if (hyphenation.length)
+      if (!geometry) {
+        if (hyphenation.length) return;
+        geometryError = GAP_ERROR;
+      } else position = geometry(include, nextInclude);
+      if (position && hyphenation.length)
         for (const [k, s] of spans.entries()) {
           const rects = k ? position.nextPageRects : position.rects;
           const back = rects ? selectedRange(s.page, rects, k ? nextInclude : include) : null;
@@ -470,7 +515,7 @@ export function propose(
     result.candidates.push(candidate);
   };
 
-  const interrupted: (() => void)[] = [];
+  const interrupted: [Span, Span][] = [];
   /** Occurrences of the quote as the pages give it, on one page or across a page break. */
   const search = (needle: Needle) => {
     const n = needle.text;
@@ -496,7 +541,7 @@ export function propose(
       const following = prepare(next);
       if (!following.lead) continue;
       // The direct continuation first; then the same quote with up to three other lines between
-      // its parts at either page edge. The latter only explains a refusal, see below.
+      // its parts at either page edge. Only the fallback below may use these interruptions.
       const ends = [trail, ...trailLines.filter((cut) => cut.at !== trail.at)],
         starts = [
           following.lead,
@@ -527,12 +572,7 @@ export function propose(
               { page: next, prep: following, start: starting.raw, end },
             ];
             if (ei || si) {
-              if (!needle.joins.length && interrupted.length <= limit)
-                interrupted.push(() =>
-                  add(spans, needle, () => {
-                    throw new Error(GAP_ERROR);
-                  }),
-                );
+              if (!needle.joins.length && interrupted.length <= limit) interrupted.push(spans);
               continue;
             }
             add(spans, needle, (include, nextInclude) =>
@@ -634,10 +674,41 @@ export function propose(
   };
   for (const needle of needles) if (!result.truncated) search(needle);
   for (const needle of needles) if (!result.truncated) hyphenated(needle);
-  // Two halves that meet only when lines are skipped are weak evidence: ordinary lines of text can
-  // lie between them as well as a header or footer. They never compete with a real occurrence and
-  // are listed, without a position, only when the quote was found nowhere else.
-  if (!result.candidates.length) for (const list of interrupted) if (!result.truncated) list();
+  // Every interrupted match counts against uniqueness, even one whose geometry is unusable.
+  // Never compete with a continuous match, including one needing manual hyphen review.
+  if (!result.candidates.length && interrupted.length) {
+    for (const spans of interrupted) {
+      if (result.truncated) break;
+      add(spans, { text: sourceExtracted, joins: [] });
+    }
+    const candidate = result.candidates[0],
+      hit = interrupted[0];
+    if (
+      personal &&
+      source.type === 'highlight' &&
+      hit &&
+      candidate &&
+      interrupted.length === 1 &&
+      !slots.length &&
+      !sourceJoinUnverified &&
+      !doubtful(candidate) &&
+      candidate.boundary.left === 'kept' &&
+      candidate.boundary.right === 'kept'
+    ) {
+      try {
+        const split = splitHighlight(hit, source.text, pages, prepare);
+        if (split) {
+          candidate.split = split;
+          candidate.geometryError = null;
+          result.status = 'doubtful candidate';
+          result.reason = 'Check both pages and confirm the two highlights manually.';
+          return result;
+        }
+      } catch (error) {
+        candidate.geometryError = error instanceof Error ? error.message : String(error);
+      }
+    }
+  }
   if (!result.candidates.length) {
     result.status = 'not found';
     result.reason = pages.every((p) => !p.chars.some((c) => !c.ignorable && c.c))
@@ -686,7 +757,9 @@ export function propose(
       result.status = 'processing error';
       // Text between the two parts at a page break is stated as the cause when it is the only one.
       result.reason = result.candidates.every((c) => c.geometryError === GAP_ERROR)
-        ? GAP_ERROR
+        ? interrupted.length > 1
+          ? 'Several ways to split the quote were found. No highlights can be created.'
+          : GAP_ERROR
         : 'Text found, but none of the occurrences has reliable geometry.';
     }
   }

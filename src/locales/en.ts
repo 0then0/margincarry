@@ -16,6 +16,13 @@ export const ui = {
   noteCopyDestination: 'The copied note will appear under {item}.',
   noteCopySourceCitations: 'Citations to {item} stay with that item and keep their original pages.',
   noteCopySameItemCitations: 'Matching citations to {item} use the target page labels.',
+  splitMethod: 'two highlights',
+  acceptSplit: 'Accept both highlights',
+  splitPart: 'Page {page} · 【{text}】',
+  splitInfo:
+    'Skip page number “{number}” on page {page}. Two highlights will be created. Only the first gets the comment and tags.',
+  noteCopySplit:
+    'p. {page} · Original link kept because the quote spans two separate highlights · {text}',
   noteCopyNoPair: 'p. {page} · No confirmed match, original link kept · {text}',
   noteCopyCreated: 'Saved the copied note.',
   subtitle: 'Your annotations on a new PDF revision. Review each position before writing.',
@@ -135,6 +142,10 @@ export type UiKey = keyof typeof ui;
 
 /** Project-owned messages shown in the status line, previews and proposal reasons. */
 export const messages = [
+  'Part of the quote occurs more than once. The two highlights cannot be placed reliably.',
+  'Check both pages and confirm the two highlights manually.',
+  'The two highlights could not be verified again. Run analysis again.',
+  'Several ways to split the quote were found. No highlights can be created.',
   'Choose one child note in a personal or group library.',
   'You do not have permission to copy notes in this library.',
   'Group notes with embedded images cannot be copied.',

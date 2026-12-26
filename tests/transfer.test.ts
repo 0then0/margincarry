@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Copy, Created, Plan, Snapshot, Store, TransferRecord } from '../src/model.ts';
+import { propose } from '../src/matching.ts';
+import type {
+  Copy,
+  Created,
+  Page,
+  Plan,
+  Rect,
+  Snapshot,
+  Store,
+  TransferRecord,
+} from '../src/model.ts';
 import { TransferService } from '../src/transfer.ts';
 
 function fixture() {
@@ -547,4 +557,135 @@ test('a failed write of a selection across a page break leaves no annotation and
   const recovered = await new TransferService(next.store).journal();
   assert.equal(recovered[0]!.status, 'committed');
   assert.equal(recovered[0]!.created.length, 1);
+});
+
+function splitFixture() {
+  const { store, plan, service } = fixture();
+  const page = (index: number, word: string, number?: string): Page => {
+    const rect: Rect = [1, 2, 8, 12],
+      footer: Rect = [1, -85, 8, -75];
+    return {
+      index,
+      label: String(index + 1),
+      viewBox: [0, -90, 100, 100],
+      chars: [
+        { c: word, rect, inlineRect: rect, lineBreakAfter: true },
+        ...(number ? [{ c: number, rect: footer, inlineRect: footer }] : []),
+      ],
+    };
+  };
+  const old = page(0, 'old text');
+  const pages = [page(0, 'old', '11'), page(1, 'text', '12')];
+  Object.assign(store, { reviewedPages: async (id: number) => (id === 1 ? [old] : pages) });
+  const original = plan.source.annotations[0]!;
+  const proposal = propose(original, old, pages);
+  plan.proposals = [proposal];
+  const c = proposal.candidates[0]!;
+  assert.ok(c.split);
+  const selection = {
+    sourceKey: original.key,
+    candidateID: c.id,
+    manuallyConfirmed: true as const,
+  };
+  return { store, plan, service, pages, selection, old };
+}
+
+test('split requires confirmation, preserves one schema-1 operation and undoes both after restart', async () => {
+  const { store, plan, service, selection } = splitFixture();
+  const legacy = fixture();
+  const earlier = await legacy.service.apply(legacy.plan, legacy.selected);
+  earlier.id = 'legacy';
+  earlier.targetID = 55;
+  store.records = [structuredClone(earlier)];
+  await assert.rejects(
+    service.apply(plan, [{ sourceKey: selection.sourceKey, candidateID: selection.candidateID }]),
+    /confirm/,
+  );
+  assert.equal(store.copies.length, 0);
+  const r = await service.apply(plan, [selection]);
+  assert.equal(r.originals.length, 1);
+  assert.equal(r.schema, 1);
+  assert.deepEqual(
+    r.created.map((a) => a.sourceKey),
+    ['OLDKEY01', 'OLDKEY01'],
+  );
+  assert.deepEqual(
+    store.copies.map((c) => [
+      c.text,
+      c.position.pageIndex,
+      c.position.nextPageRects,
+      c.color,
+      c.comment,
+      c.tags,
+    ]),
+    [
+      ['old', 0, undefined, '#ffd400', 'do not alter', ['one', 'two']],
+      ['text', 1, undefined, '#ffd400', '', []],
+    ],
+  );
+  const restarted = new TransferService(store);
+  assert.deepEqual(await restarted.journal(), [earlier, r]);
+  const again: Plan = { ...structuredClone(plan), state: 'review', id: 'again' };
+  await assert.rejects(restarted.apply(again, [selection]), /already transferred/);
+  assert.deepEqual(await restarted.undoLast(), { id: plan.id, count: 2 });
+  assert.deepEqual(
+    r.created.map((c) => store.rows.get(c.key)),
+    ['trashed', 'trashed'],
+  );
+  assert.equal(store.records[0]!.status, 'committed');
+  assert.deepEqual(store.source, plan.source);
+});
+
+test('editing the source comment cannot duplicate a split on reanalysis', async () => {
+  const { store, service, plan, selection, old, pages } = splitFixture();
+  await service.apply(plan, [selection]);
+  const original = store.source.annotations[0]!;
+  original.comment = 'Updated after transfer';
+  original.fingerprint = 'new fingerprint';
+  const again: Plan = {
+    ...plan,
+    id: 'reanalyzed',
+    state: 'review',
+    source: structuredClone(store.source),
+    proposals: [propose(original, old, pages)],
+  };
+  await assert.rejects(new TransferService(store).apply(again, [selection]), /already transferred/);
+  assert.equal(store.copies.length, 2);
+  assert.equal(store.records.length, 1);
+});
+
+test('failed second highlight rolls back both and an edited half prevents the whole Undo', async () => {
+  const failed = splitFixture();
+  failed.store.failAt = 2;
+  await assert.rejects(failed.service.apply(failed.plan, [failed.selection]), /write failed/);
+  assert.equal(failed.store.copies.length, 0);
+  assert.deepEqual([...failed.store.rows.keys()], ['EXISTING']);
+  assert.equal((await failed.service.journal())[0]!.status, 'failed');
+  const { store, service, plan, selection } = splitFixture();
+  const r = await service.apply(plan, [selection]);
+  store.rows.set(r.created[1]!.key, 'edited by hand');
+  const before = new Map(store.rows);
+  await assert.rejects(service.undoLast(), /edited.*No copies were removed/);
+  assert.deepEqual(store.rows, before);
+  assert.equal(store.records[0]!.status, 'committed');
+  store.rows.delete(r.created[0]!.key);
+  await assert.rejects(
+    service.apply({ ...plan, id: 'repeat', state: 'review' }, [selection]),
+    /already transferred/,
+  );
+});
+
+test('a split is rechecked against both PDFs and both positions before either write', async () => {
+  for (const change of ['source', 'file', 'first', 'second', 'number', 'group']) {
+    const { store, service, selection, plan, old, pages } = splitFixture();
+    if (change === 'source') old.chars[0]!.c = 'edited';
+    if (change === 'file') store.target.file.hash = 'new revision';
+    if (change === 'group') store.target.groupName = plan.target.groupName = 'Team';
+    if (change === 'number') pages[1]!.chars[1]!.c = '19';
+    if (change === 'first' || change === 'second')
+      pages[Number(change === 'second')]!.chars[0]!.inlineRect = [1, 2, 9, 12];
+    await assert.rejects(service.apply(plan, [selection]), /verified|changed/, change);
+    assert.equal(store.copies.length, 0);
+    assert.equal(store.records.length, 0);
+  }
 });

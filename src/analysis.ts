@@ -57,6 +57,7 @@ export async function analyze(
         200,
         prepared,
         oldPages[annotation.position.pageIndex + 1],
+        source.groupName === undefined && target.groupName === undefined,
       ),
     );
     await adapter.yield();

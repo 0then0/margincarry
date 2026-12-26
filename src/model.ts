@@ -82,7 +82,19 @@ export interface HyphenJoin {
   /** The divided word as printed, before and after the break. */
   fragment: { before: string; after: string };
 }
+interface HighlightPart {
+  text: string;
+  pageLabel: string;
+  position: Position;
+}
+export interface SplitHighlight {
+  skipped: string;
+  pageLabel: string;
+  parts: [HighlightPart, HighlightPart];
+}
 export interface Candidate {
+  /** Two independent positions. Never serialize this gap as nextPageRects. */
+  split?: SplitHighlight;
   id: string;
   pageIndex: number;
   pageLabel: string;
@@ -173,12 +185,15 @@ export interface TransferRecord {
   sourceFile: FileStamp;
   targetFile: FileStamp;
   status: 'prepared' | 'committed' | 'failed' | 'undo-prepared' | 'undone';
+  /** A split has two consecutive copies with the same sourceKey and distinct keys. */
   copies: Copy[];
   created: Created[];
   originals: Annotation[];
   undoneCreated?: Created[];
 }
 export interface Store {
+  /** Re-read glyphs from the verified reader when applying a split. */
+  reviewedPages?(id: number): Promise<Page[]>;
   pair(sourceID: number, targetID: number): Promise<[Snapshot, Snapshot]>;
   transaction<T>(work: () => Promise<T>): Promise<T>;
   newKey(): string;

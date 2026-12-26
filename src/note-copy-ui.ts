@@ -126,7 +126,7 @@ export function initNoteCopy(
           const li = doc.createElement('li');
           li.textContent =
             row.newPage === undefined
-              ? l10n.t('noteCopyNoPair', {
+              ? l10n.t(row.split ? 'noteCopySplit' : 'noteCopyNoPair', {
                   page: row.oldPage ?? '?',
                   text: row.image && !row.text ? l10n.t('typeImage') : row.text,
                 })

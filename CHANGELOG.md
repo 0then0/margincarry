@@ -2,6 +2,13 @@
 
 Notable changes to MarginCarry are recorded here. Released entries describe the corresponding published artifact; later documentation changes do not create a new release.
 
+## Unreleased
+
+### Added
+
+- In a personal library, review and explicitly accept two highlights when a verified page number interrupts a quote on adjacent pages. The preview shows both parts and the skipped number. The first copy keeps the comment and tags. Both retain the color and share one Undo operation.
+- Child note previews explain why links to split highlights stay on the original annotation.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added

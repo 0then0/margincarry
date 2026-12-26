@@ -19,6 +19,13 @@ export const ui: Record<UiKey, string> = {
     'Les citations de {item} continuent de renvoyer à ce document et conservent leurs pages d’origine.',
   noteCopySameItemCitations:
     'Les citations correspondantes de {item} reprennent les pages du PDF cible.',
+  splitMethod: 'deux surlignages',
+  acceptSplit: 'Accepter les deux surlignages',
+  splitPart: 'Page {page} · 【{text}】',
+  splitInfo:
+    'Le numéro « {number} » de la page {page} sera ignoré. Deux surlignages seront créés. Seul le premier recevra le commentaire et les marqueurs.',
+  noteCopySplit:
+    'P. {page} · Le lien d’origine est conservé car la citation est répartie sur deux surlignages · {text}',
   noteCopyNoPair: 'p. {page} · Aucune correspondance confirmée, lien d’origine conservé · {text}',
   noteCopyCreated: 'La copie de la note a été enregistrée.',
   subtitle:
@@ -142,6 +149,14 @@ export const ui: Record<UiKey, string> = {
 };
 
 export const messages: Record<Message, string> = {
+  'Part of the quote occurs more than once. The two highlights cannot be placed reliably.':
+    'Une partie de la citation apparaît plusieurs fois. Les deux surlignages ne peuvent pas être placés avec certitude.',
+  'Check both pages and confirm the two highlights manually.':
+    'Vérifiez les deux pages et confirmez manuellement les deux surlignages.',
+  'The two highlights could not be verified again. Run analysis again.':
+    'Impossible de vérifier à nouveau les deux surlignages. Relancez l’analyse.',
+  'Several ways to split the quote were found. No highlights can be created.':
+    'Plusieurs découpages de la citation sont possibles. Les surlignages ne peuvent pas être créés.',
   'Choose one child note in a personal or group library.':
     'Sélectionnez une seule note rattachée à un document dans une bibliothèque personnelle ou de groupe.',
   'You do not have permission to copy notes in this library.':

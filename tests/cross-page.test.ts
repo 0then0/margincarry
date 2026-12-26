@@ -793,3 +793,127 @@ test('prepared pages are reused for every annotation and give the same proposals
   assert.deepEqual(reused, direct);
   assert.equal(direct.candidates.length, 2);
 });
+
+function numbered(body: string, index: number, number: string, top = false) {
+  const p = page(top ? `${number}\n${body}` : `${body}\n${number}`, index);
+  const digits = top ? p.chars.slice(0, number.length) : p.chars.slice(-number.length);
+  for (const g of digits) {
+    const y = top ? 750 : 40;
+    g.rect = [g.rect[0], y, g.rect[2], y + 10];
+    g.inlineRect = [...g.rect];
+  }
+  return p;
+}
+
+test('only an unambiguous numbered gap yields two independently verified highlights', () => {
+  for (const top of [true, false]) {
+    const pages = [numbered('intro alpha', 0, '9', top), numbered('beta outro', 1, '10', top)];
+    const result = propose(oneSource(), onePage(), pages);
+    assert.equal(result.status, 'doubtful candidate');
+    assert.equal(result.recommendedID, null);
+    const c = result.candidates[0]!;
+    assert.equal(c.position, null);
+    assert.deepEqual(c.split, {
+      skipped: top ? '10' : '9',
+      pageLabel: top ? '2' : '1',
+      parts: [
+        {
+          pageLabel: '1',
+          text: 'alpha',
+          position: { pageIndex: 0, rects: [at(6, 11, Number(top))] },
+        },
+        {
+          pageLabel: '2',
+          text: 'beta',
+          position: { pageIndex: 1, rects: [at(0, 4, Number(top))] },
+        },
+      ],
+    });
+    for (const a of [
+      { ...oneSource(), type: 'underline' },
+      { ...oneSource(), external: true },
+    ])
+      assert.ok(!propose(a, onePage(), pages).candidates.some((c) => c.split));
+    assert.equal(
+      propose(oneSource(), onePage(), pages, 200, undefined, undefined, false).status,
+      'processing error',
+    );
+    const ordinary = propose(oneSource(), onePage(), [...pages, page('alpha beta', 4)]);
+    assert.equal(ordinary.status, 'unique candidate');
+    assert.deepEqual(
+      ordinary.candidates.map((c) => c.position?.pageIndex),
+      [4],
+    );
+  }
+  const isolated = propose(oneSource(), onePage(), [
+    isolateLastLine(numbered('intro alpha', 0, '7')),
+    numbered('beta outro', 1, '8'),
+  ]);
+  assert.ok(isolated.candidates[0]!.position?.nextPageRects);
+  assert.equal(isolated.candidates[0]!.split, undefined);
+});
+
+test('a corroborating page number cannot supply missing text at either end of the quote', () => {
+  for (const top of [false, true]) {
+    const text = top ? '1 alpha beta' : 'alpha beta 2';
+    const annotation = source(text, [at(0, text.length)]);
+    const pages = [numbered('alpha', 0, '1', top), numbered('beta', 1, '2', top)];
+    const result = propose(annotation, page(text), pages);
+    assert.equal(result.status, 'processing error');
+    assert.ok(result.candidates.every((c) => !c.position && !c.split));
+    // The same digit in a body line, distinct from the printed page number, is eligible.
+    const body = top ? ['1 alpha', 'beta'] : ['alpha', 'beta 2'];
+    const control = body.map((line, i) => numbered(line, i, String(i + 1), top));
+    assert.ok(propose(annotation, page(text), control).candidates[0]?.split);
+  }
+});
+
+test('separate numeric columns and reversed digits do not form consecutive page numbers', () => {
+  for (const x of [560, 0]) {
+    const pages = [numbered('alpha', 0, '12'), numbered('beta', 1, '13')];
+    for (const p of pages) {
+      const last = p.chars.at(-1)!;
+      last.rect = [x, 40, x + 7, 50];
+      last.inlineRect = [...last.rect];
+    }
+    const result = propose(oneSource(), onePage(), pages);
+    assert.equal(result.status, 'processing error');
+    assert.ok(result.candidates.every((c) => !c.split && !c.position));
+  }
+});
+
+test('reject numbers in body text, missing or inconsistent evidence, extra lines and ambiguous splits', () => {
+  const first = numbered('intro alpha', 0, '7'),
+    next = numbered('beta outro', 1, '8');
+  const shifted = structuredClone(next);
+  shifted.chars.at(-1)!.rect = [250, 40, 257, 50];
+  const overlapping = structuredClone(next);
+  overlapping.chars[4]!.rect = at(2, 3);
+  for (const [name, pages] of [
+    ['body number', [page('intro alpha\n7'), page('beta outro\n8', 1)]],
+    ['no corroboration', [first, secondHalf()]],
+    ['inconsistent', [first, numbered('beta outro', 1, '9')]],
+    ['different area', [first, shifted]],
+    ['extra line', [numbered('intro alpha\nRunning title', 0, '7'), next]],
+    ['more than digits', [numbered('intro alpha', 0, 'p.7'), next]],
+    ['ambiguous', [first, next, numbered('intro alpha', 2, '9'), numbered('beta outro', 3, '10')]],
+    ['repeated fragment', [first, next, page('beta again', 3)]],
+    ['reverse selection includes extra glyph', [first, overlapping]],
+    ['changed outer edge', [first, numbered('betamax', 1, '8')]],
+    ['partial', [first, { ...next, partial: true }]],
+  ] as const) {
+    const r = propose(oneSource(), onePage(), [...pages]);
+    assert.equal(r.status, 'processing error', name);
+    assert.equal(r.recommendedID, null);
+    assert.ok(
+      r.candidates.every((c) => !c.split && !c.position && c.geometryError),
+      name,
+    );
+    if (name === 'ambiguous') assert.match(r.reason, /Several ways/);
+  }
+  const hyphen = propose(source('alpha- beta', [at(0, 11)]), page('alpha- beta'), [
+    numbered('alpha-', 0, '7'),
+    next,
+  ]);
+  assert.equal(hyphen.status, 'processing error');
+});

@@ -18,6 +18,13 @@ export const ui: Record<UiKey, string> = {
   noteCopySourceCitations: '引用先は引き続き{item}で、元のページ番号が保持されます。',
   noteCopySameItemCitations:
     '{item}への引用のうち該当するものは、移行先のPDFのページ番号に更新されます。',
+  splitMethod: '2 件のハイライト',
+  acceptSplit: '両方のハイライトを承認',
+  splitPart: '{page} ページ · 【{text}】',
+  splitInfo:
+    '{page} ページのページ番号「{number}」を除いて、ハイライトを 2 件作成します。コメントとタグは最初のハイライトにのみ付きます。',
+  noteCopySplit:
+    '{page} ページ · 引用が 2 件のハイライトに分かれるため、元のリンクを保持します · {text}',
   noteCopyNoPair: '{page}ページ · 対応する注釈を確認できないため、元のリンクを保持 · {text}',
   noteCopyCreated: 'ノートのコピーを保存しました。',
   subtitle: 'PDFの新しい版へ注釈を移します。書き込む前に、各位置を確認してください。',
@@ -135,6 +142,14 @@ export const ui: Record<UiKey, string> = {
 };
 
 export const messages: Record<Message, string> = {
+  'Part of the quote occurs more than once. The two highlights cannot be placed reliably.':
+    '引用の一部が複数回出現するため、両方のハイライトの位置を特定できません。',
+  'Check both pages and confirm the two highlights manually.':
+    '両方のページを確認し、2 件のハイライトを手動で承認してください。',
+  'The two highlights could not be verified again. Run analysis again.':
+    '両方のハイライトを再確認できませんでした。もう一度解析してください。',
+  'Several ways to split the quote were found. No highlights can be created.':
+    '引用を分割する位置が複数あるため、ハイライトを作成できません。',
   'Choose one child note in a personal or group library.':
     '個人ライブラリまたはグループライブラリで子ノートを1件選択してください。',
   'You do not have permission to copy notes in this library.':

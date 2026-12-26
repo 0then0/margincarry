@@ -6,11 +6,28 @@ This page states what has been verified, how, and what has not. It separates thr
 - **Native checks** run the built plugin inside a real Zotero, in an isolated profile with a disposable library.
 - **Corpus checks** compare the matcher with an independent oracle on two real pairs of paper revisions.
 
-CI does not start Zotero. Nothing on this page was run against a personal library.
+CI does not start Zotero. Native tests use disposable libraries, including an isolated personal library for the numbered control.
 
-## Recorded validation status
+## Unreleased split highlights, Zotero 10.0.9, macOS
 
-The current published release is [v0.2.0](releases/v0.2.0.md). The v0.1.2 build named below was prepared but never published; its runtime code shipped in v0.2.0 with only the manifest version changed. These are historical checks of that build, not a new native validation of the v0.2.0 package. The older corpus and lifecycle results retain their own version limits.
+The working tree based on v0.9.0 (`639a678`) produced an XPI with SHA-256 `7d650c6c9aa36d0edfe6b2566b1b114f0c46d32afc7c1de50093c6be98533c14`. The manifest still says 0.9.0. These results apply to the development build.
+
+- In a fresh isolated profile, a mouse drag created one native highlight in `single.pdf`. The fixture script added one comment and two tags. In `footer.pdf`, the printed footers were 1 and 2. Bulk selection left the count at zero. Choosing the location displayed both fragments and both highlighted pages, the omitted 1 and the first-copy metadata rule. Manual acceptance and confirmation created two highlights.
+- After closing and reopening the target PDF, the reader loaded two distinct single-page positions matching the independent lines in `expected.json`. Their text joined with a space matched the source, excluding the number. Both had the source color. Only the first had the comment and tags.
+- A fresh plan refused a confirmed repeat. A child note preview explained why the link would stay on the original. That note contained no other link to update, so saving was disabled.
+- After a full restart of the isolated Zotero process, one Undo moved both keys to Trash. The source matched its journal snapshot. Injecting a failure before the second save on another attempt left no copy and a recovered failed record. On a subsequent transfer, editing the second comment in the reader blocked Undo and left both copies unchanged.
+- The 32-case LoRA and Attention corpus retained all 23 positive cases, zero wrong recommendations and the four known `lora-15` geometry discrepancies below. Status counts matched the historical baseline.
+- `npm run check` passed with 236 tests. Playwright checked manual selection, removal, language switching and horizontal overflow at 900 and 1180 px in all seven languages using a simulated reader. The native split check used English and bottom numbering. Top numbering and a saved mixed-link note were checked in automated tests.
+
+### Review build
+
+The revised XPI (SHA-256 `922179f1607d9bba948505ef44abc7018fa4226eddf4a6f3d86d67dfab852781`) passed `npm run check` with 239 tests. New cases cover a page number mistaken for missing quote text, digits from separate columns or in reverse order, and a repeat after editing the original comment. Playwright repeated the seven-language check at both widths.
+
+In the same isolated Zotero 10.0.9 profile, a fresh analysis after editing the original comment matched both sets of reference rectangles and skipped 1. Applying the repeat through the service left both existing copies and the journal unchanged. The score for all 32 corpus cases was identical to the first run. The mouse selection, write, rollback and restart checks above used the earlier XPI.
+
+## Historical validation status
+
+The following summary covers [v0.2.0](releases/v0.2.0.md). The v0.1.2 build named below was prepared but never published; its runtime code shipped in v0.2.0 with only the manifest version changed. These are historical checks of that build, not a new native validation of the v0.2.0 package. The older corpus and lifecycle results retain their own version limits.
 
 - **Automated tests, strict TypeScript, Biome, XPI packaging:** pass for v0.1.2 (`npm run check`).
 - **All seven interface languages in the real dialog:** checked for v0.1.2 on Zotero 10.0.7, macOS. No clipped text, overlap, or horizontal scrolling at 1180 and 900 px.

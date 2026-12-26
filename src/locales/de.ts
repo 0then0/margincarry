@@ -19,6 +19,13 @@ export const ui: Record<UiKey, string> = {
     'Zitate zu {item} verweisen weiterhin auf diesen Eintrag und behalten ihre ursprünglichen Seitenangaben.',
   noteCopySameItemCitations:
     'Passende Zitate zu {item} übernehmen die Seitenangaben aus dem Ziel-PDF.',
+  splitMethod: 'zwei Hervorhebungen',
+  acceptSplit: 'Beide Hervorhebungen übernehmen',
+  splitPart: 'Seite {page} · 【{text}】',
+  splitInfo:
+    'Die Seitenzahl „{number}“ auf Seite {page} wird ausgelassen. Es entstehen zwei Hervorhebungen. Nur die erste erhält den Kommentar und die Tags.',
+  noteCopySplit:
+    'S. {page} · Der ursprüngliche Link bleibt erhalten, da das Zitat auf zwei Hervorhebungen verteilt ist · {text}',
   noteCopyNoPair: 'S. {page} · Keine bestätigte Zuordnung, ursprünglicher Link bleibt · {text}',
   noteCopyCreated: 'Die Kopie der Notiz wurde gespeichert.',
   subtitle:
@@ -142,6 +149,14 @@ export const ui: Record<UiKey, string> = {
 };
 
 export const messages: Record<Message, string> = {
+  'Part of the quote occurs more than once. The two highlights cannot be placed reliably.':
+    'Ein Teil des Zitats kommt mehrfach vor. Die Positionen der beiden Hervorhebungen sind nicht eindeutig.',
+  'Check both pages and confirm the two highlights manually.':
+    'Prüfen Sie beide Seiten und bestätigen Sie beide Hervorhebungen manuell.',
+  'The two highlights could not be verified again. Run analysis again.':
+    'Beide Hervorhebungen konnten nicht erneut geprüft werden. Starten Sie die Analyse erneut.',
+  'Several ways to split the quote were found. No highlights can be created.':
+    'Das Zitat lässt sich auf mehrere Arten teilen. Es können keine Hervorhebungen erstellt werden.',
   'Choose one child note in a personal or group library.':
     'Wählen Sie eine untergeordnete Notiz in einer persönlichen oder einer Gruppenbibliothek aus.',
   'You do not have permission to copy notes in this library.':

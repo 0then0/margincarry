@@ -33,7 +33,9 @@ Each candidate carries a boundary verdict for each of its two ends: `kept`, `unv
 - `multiple candidates` otherwise, including a truncated list or several locations with at least one word-break hypothesis.
 - `processing error` when text was found but no candidate has reliable geometry.
 
-Only a `unique candidate` with verified geometry has a recommended ID. The dialog's mass selection takes exactly those. Doubtful and ambiguous proposals preselect nothing. A word-break candidate needs a manual acceptance recorded by the dialog and checked again at the write boundary.
+Only a `unique candidate` with verified geometry has a recommended ID. The dialog's mass selection takes exactly those. Doubtful and ambiguous proposals preselect nothing. A word-break candidate or split highlight needs a manual acceptance recorded by the dialog and checked again at the write boundary.
+
+A split candidate has a null native `position` and two independent single-page positions in `split.parts`. The fallback runs only after continuous and word-break searches have found nothing. It checks the complete gap in glyph order and verifies each range with `selectedRange`. Apply repeats the search using glyphs from the verified reader views and compares both positions, fragment texts and the skipped number with the reviewed proposal.
 
 ## Transfer
 
@@ -42,6 +44,8 @@ Applying a plan runs inside one outer Zotero database transaction under a shared
 Analysis and Apply require two attachments in the same library and use the target attachment's `isEditable()` check, as Zotero's native reader does. Zotero considers both library and file permissions when checking a stored group attachment. Apply rechecks the pair in the transaction before writing the prepared journal entry and before committing.
 
 Annotations are created as new `Zotero.Item('annotation')` objects with fresh keys. The adapter saves them inside the existing transaction and Zotero assigns group authorship to the current user. `Zotero.Annotations.saveFromJSON` opens its own transaction.
+
+Schema 1 already records an array of copies. A split stores one original and two consecutive copies with the same `sourceKey`, each with a separate key and fingerprint in `created`. Older records remain readable. Either surviving copy blocks a repeat. The note copier only redirects a link with a single destination.
 
 Before preparing Undo, the adapter waits for Zotero to load the library and the service checks each copy against its recorded fingerprint. The adapter checks both the fingerprint and edit access immediately before moving each copy to Trash. A concurrent edit rolls back the operation and restores the committed journal entry.
 

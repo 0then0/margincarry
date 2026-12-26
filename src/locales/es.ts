@@ -19,6 +19,13 @@ export const ui: Record<UiKey, string> = {
     'Las citas de {item} seguirán apuntando a ese elemento y conservarán sus páginas originales.',
   noteCopySameItemCitations:
     'Las citas coincidentes de {item} usarán las páginas del PDF de destino.',
+  splitMethod: 'dos resaltados',
+  acceptSplit: 'Aceptar ambos resaltados',
+  splitPart: 'Pág. {page} · 【{text}】',
+  splitInfo:
+    'Se omitirá el número «{number}» de la página {page}. Se crearán dos resaltados. Solo el primero recibirá el comentario y las etiquetas.',
+  noteCopySplit:
+    'Pág. {page} · Se conserva el enlace original porque la cita se divide en dos resaltados · {text}',
   noteCopyNoPair:
     'p. {page} · Sin correspondencia confirmada, se conserva el enlace original · {text}',
   noteCopyCreated: 'Se guardó la copia de la nota.',
@@ -139,6 +146,14 @@ export const ui: Record<UiKey, string> = {
 };
 
 export const messages: Record<Message, string> = {
+  'Part of the quote occurs more than once. The two highlights cannot be placed reliably.':
+    'Parte de la cita se repite. No se pueden ubicar los dos resaltados con certeza.',
+  'Check both pages and confirm the two highlights manually.':
+    'Revise ambas páginas y confirme manualmente los dos resaltados.',
+  'The two highlights could not be verified again. Run analysis again.':
+    'No se pudieron volver a verificar los dos resaltados. Repita el análisis.',
+  'Several ways to split the quote were found. No highlights can be created.':
+    'Hay varias maneras de dividir la cita. No se pueden crear los resaltados.',
   'Choose one child note in a personal or group library.':
     'Seleccione una nota hija en una biblioteca personal o de grupo.',
   'You do not have permission to copy notes in this library.':

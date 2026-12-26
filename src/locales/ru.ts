@@ -18,6 +18,13 @@ export const ui: Record<UiKey, string> = {
   noteCopySourceCitations: 'Цитаты по-прежнему ссылаются на {item} и сохраняют исходные страницы.',
   noteCopySameItemCitations:
     'В совпавших цитатах к записи {item} будут указаны страницы целевого PDF.',
+  splitMethod: 'две подсветки',
+  acceptSplit: 'Принять обе подсветки',
+  splitPart: 'Стр. {page} · 【{text}】',
+  splitInfo:
+    'На стр. {page} пропустим номер «{number}». Будут созданы две подсветки. Комментарий и теги получит только первая.',
+  noteCopySplit:
+    'Стр. {page} · Ссылка останется на исходной подсветке, так как цитата разделена на две подсветки · {text}',
   noteCopyNoPair: 'стр. {page} · Совпадение не подтверждено, исходная ссылка сохранена · {text}',
   noteCopyCreated: 'Копия заметки сохранена.',
   subtitle: 'Ваши аннотации на новой версии PDF. Проверьте каждое место перед записью.',
@@ -136,6 +143,14 @@ export const ui: Record<UiKey, string> = {
 };
 
 export const messages: Record<Message, string> = {
+  'Part of the quote occurs more than once. The two highlights cannot be placed reliably.':
+    'Часть цитаты повторяется. Нельзя однозначно определить места для обеих подсветок.',
+  'Check both pages and confirm the two highlights manually.':
+    'Проверьте обе страницы и подтвердите две подсветки вручную.',
+  'The two highlights could not be verified again. Run analysis again.':
+    'Не удалось повторно проверить обе подсветки. Запустите анализ заново.',
+  'Several ways to split the quote were found. No highlights can be created.':
+    'Цитату можно разделить несколькими способами. Создать подсветки нельзя.',
   'Choose one child note in a personal or group library.':
     'Выберите одну дочернюю заметку в личной или групповой библиотеке.',
   'You do not have permission to copy notes in this library.':

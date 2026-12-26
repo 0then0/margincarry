@@ -25,17 +25,27 @@ A quote must be found on a single page of the new PDF or across two adjacent pag
 
 After a revision is typeset again, an unchanged paragraph can end up divided by a page break, or a divided paragraph can end up on one page. MarginCarry handles a selection on one page or on two adjacent pages, in the old PDF and in the new one: one page to two, two to one, and two to two. Longer selections are not supported.
 
-Zotero stores such a selection as one annotation with rectangles for the first page and separate rectangles for the next page, and joins the text of the two parts with one space. MarginCarry follows that model exactly:
+Zotero stores a continuous selection across two pages as one annotation with rectangles for the first page and separate rectangles for the next page, and joins the text of the two parts with one space. MarginCarry follows that model exactly:
 
 - **The page break is one space of the quote.** It is treated like a line break. No other space is added or removed, so `alpha beta` on one page matches `alpha` at the end of a page followed by `beta` at the start of the next, while `alphabeta` does not.
-- **The selection must be continuous.** Its first part has to reach the last text of its page and its second part has to begin with the first text of the next page, in the order in which the PDF stores the text. This is checked for the original annotation and for every candidate.
-- **Text between the two parts is not removed.** If the PDF's text has a header, footer, or page number between the end of the passage on one page and its continuation on the next, the passage is not treated as continuous. When the quote is found nowhere else, such a place is listed with that reason, without a position, and cannot be accepted. It is not listed next to a real occurrence, because ordinary lines of text can lie between two matching halves just as a footer can. A source annotation whose own rectangles cover a page number contains that number in its text, and it is matched like any other character.
+- **The selection must be continuous.** Its first part has to reach the last text of its page and its second part has to begin with the first text of the next page, in the order in which the PDF stores the text. This is checked for the original annotation and for every single-annotation candidate.
+- **A header, footer or page number can interrupt a selection.** A number covered by the original rectangles is part of the quote and must match like any other text.
 - **One exception follows the reader.** Zotero's reader marks some text outside a document's content area as isolated and leaves it out of a selection that crosses pages. MarginCarry skips only such marked text, only at the page edge, and only when it lies on other lines than the selected text. The reader makes these marks on some pages only, so page numbers usually count as text.
 - **Each page keeps its own rectangles.** Coordinates of two pages are never merged, whole glyphs are required on both pages, and both parts together must fit Zotero's size limit for a position.
 
 Context and the word and number boundary check below apply to the outer ends of the whole passage: the text before its first part and after its last part. The page break inside it is not a boundary.
 
 The page label and the sort position of the new annotation come from its first page, as for an annotation that the reader creates.
+
+## Two highlights around a page number
+
+Only a native highlight in a personal library is eligible. A continuous match anywhere in the target PDF takes priority, including a selection for which Zotero already ignores isolated text. Otherwise MarginCarry checks for a single possible split at a space between two adjacent pages.
+
+The only intervening text allowed is a separate line of digits 0–9 in the bottom margin of the first page or the top margin of the second. Both pages must have consecutive positive numbers in the same margin. Each line must fit in the outer 10% of the page height and be vertically separate from the rest of the text. The centers must agree within 5% of the page width and 2% of its height, relative to each crop box. Printed numbers can differ from Zotero's page labels.
+
+The digits must form one number in reading order. Neither fragment can include the page number used to confirm the sequence. Each normalized fragment must occur only once in the target. Each set of rectangles must select exactly that fragment again. The two fragments joined with one space must reproduce the normalized source quote. Additional text, uncertain word breaks, changed or unverifiable outer boundaries and repeated fragments prevent the split.
+
+Choose the location to see both highlighted pages and the omitted number. **Select unique proposals** skips this case. **Accept both highlights** adds both copies to the review list as one decision. Changing the location clears that decision. **Apply selected** asks for confirmation before writing. Both highlights keep the color. The comment and tags go only to the first. A copied child note keeps the original link and citation because neither half alone represents the quote. Saving a note still requires at least one link with a single confirmed destination.
 
 ## Words split at a line or page end
 
@@ -101,9 +111,9 @@ MarginCarry matches text in any language, and it has been checked on real PDFs i
 
 ## What gets written
 
-When you confirm, MarginCarry checks that both PDFs still belong to the same library and that the attachments, their parent items, the annotations, and the user's access to annotate the target still allow the reviewed transfer. It then creates one native Zotero annotation per accepted proposal in the new PDF's attachment, all inside one database transaction:
+When you confirm, MarginCarry checks that both PDFs still belong to the same library and that the attachments, their parent items, the annotations, and the user's access to annotate the target still allow the reviewed transfer. It then creates the accepted annotations in one database transaction. A confirmed split creates two annotations. Each other accepted proposal creates one.
 
-- The type, comment, color, and text tags come from the original.
+- The type, comment, color, and text tags come from the original, with the first-copy rule above for a split.
 - The text is the text actually found in the new PDF.
 - The position comes from the new PDF's glyph rectangles.
 - The key is new. Notes that link to the original annotation continue to open the original.
@@ -115,10 +125,10 @@ If any step fails, the transaction is rolled back and nothing remains. The origi
 
 A transfer is first recorded in the local journal, then written, then marked complete. If Zotero stops in between, the next start reconciles the journal with the library and stops if the state is ambiguous.
 
-The journal blocks applying the same plan twice and copying a source annotation that was already transferred to the same PDF revision.
+The journal blocks applying the same plan twice and copying a source annotation that was already transferred to the same PDF revision. Editing the original comment or tags after a split does not allow a second pair. Undo the first transfer before copying the same quote again.
 
 **Undo last transfer** checks current edit access and every copy that the transfer created. If any copy was edited, moved, or deleted, or the current user can no longer edit the copies in the target PDF, Undo stops and keeps the journal entry. When all checks pass, the copies go to the Zotero Trash.
 
 ## What is not supported
 
-Annotation types other than highlights and underlines, selections longer than two adjacent pages or made of separate pieces, passages across a page break with other text between their parts, rotated or diagonal individual glyphs, transfers between libraries, other document formats, and library-wide processing. See the [README](../README.md#limitations).
+Annotation types other than highlights and underlines, selections longer than two adjacent pages or made of separate pieces, interruptions other than the verified page number described above, rotated or diagonal individual glyphs, transfers between libraries, other document formats, and library-wide processing. See the [README](../README.md#limitations).

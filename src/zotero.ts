@@ -438,18 +438,37 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
     // Native reload reads the current bytes and creates a new PDF view.
     await this.ready(reader.reload());
     signal.throwIfAborted();
-    const view = await this.view(id),
-      document = view._iframeWindow.PDFViewerApplication.pdfDocument;
+    const view = await this.view(id);
     // The reader marks glyphs outside the content area as isolated only when its processed page
     // data arrives, shortly after initialization. Wait for it, so that the flags do not depend on
     // timing. Without the marker or within the limit, pages are read as they are.
     const processed = view._findController?._firstPageCapability?.promise;
     if (processed) await Promise.race([processed, Zotero.Promise.delay(10000)]);
     signal.throwIfAborted();
+    const pages = await this.extractPages(view, signal, progress);
+    signal.throwIfAborted();
+    const after = await this.fileStamp(id);
+    if (
+      JSON.stringify(before) !== JSON.stringify(after) ||
+      reader._internalReader._primaryView !== view
+    )
+      throw new Error('The PDF changed while loading. Run analysis again.');
+    this.loaded.set(id, { view, file: after });
+    return pages;
+  }
+  async reviewedPages(id: number): Promise<Page[]> {
+    return this.extractPages(await this.verifiedView(id));
+  }
+  private async extractPages(
+    view: any,
+    signal?: AbortSignal,
+    progress?: (current: number, total: number) => void,
+  ): Promise<Page[]> {
+    const document = view._iframeWindow.PDFViewerApplication.pdfDocument;
     const labels = await document.getPageLabels2();
     const pages: Page[] = [];
     for (let index = 0; index < document.numPages; index++) {
-      signal.throwIfAborted();
+      signal?.throwIfAborted();
       await view._ensureBasicPageData(index);
       const data = view._pdfPages[index];
       if (!data || !Array.isArray(data.chars) || !Array.isArray(data.viewBox))
@@ -466,17 +485,9 @@ export class ZoteroAdapter implements Store, NoteCopyStore {
         }),
       ) as Page;
       pages.push(page);
-      progress(index + 1, document.numPages);
-      await Zotero.Promise.delay(0);
+      progress?.(index + 1, document.numPages);
+      if (signal) await Zotero.Promise.delay(0);
     }
-    signal.throwIfAborted();
-    const after = await this.fileStamp(id);
-    if (
-      JSON.stringify(before) !== JSON.stringify(after) ||
-      reader._internalReader._primaryView !== view
-    )
-      throw new Error('The PDF changed while loading. Run analysis again.');
-    this.loaded.set(id, { view, file: after });
     return pages;
   }
   private async verifiedView(id: number): Promise<any> {
