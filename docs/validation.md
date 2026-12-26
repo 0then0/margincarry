@@ -8,7 +8,7 @@ This page states what has been verified, how, and what has not. It separates thr
 
 CI does not start Zotero. Native tests use disposable libraries, including an isolated personal library for the numbered control.
 
-## Unreleased split highlights, Zotero 10.0.9, macOS
+## Split highlights before v0.10.0, Zotero 10.0.9, macOS
 
 The working tree based on v0.9.0 (`639a678`) produced an XPI with SHA-256 `7d650c6c9aa36d0edfe6b2566b1b114f0c46d32afc7c1de50093c6be98533c14`. The manifest still says 0.9.0. These results apply to the development build.
 
