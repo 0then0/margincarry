@@ -11,7 +11,7 @@ MarginCarry is a Zotero plugin that carries your highlights and underlines from 
 
 Nothing is written until you confirm. The original annotations and PDF files stay intact. Undo moves unchanged transfer copies to the Zotero Trash when permissions allow.
 
-![The MarginCarry transfer window comparing an original highlight with its proposed location in a new PDF revision](docs/images/review.png)
+![MarginCarry previews one original highlight and two proposed highlights on adjacent pages, skipping page number 1](docs/images/review.png)
 
 ## Features
 
