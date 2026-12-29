@@ -61,7 +61,8 @@ header p {
   display: flex;
   gap: 4px;
 }
-.language button[aria-pressed="true"] {
+.language button[aria-pressed="true"],
+.color-filter button[aria-pressed="true"] {
   background: #176e68;
   border-color: #176e68;
   color: #fff;
@@ -149,6 +150,30 @@ aside {
 }
 .aside-head {
   padding-bottom: 10px;
+}
+.color-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  max-height: 180px;
+  overflow: auto;
+  margin: 0 0 10px;
+  padding: 5px;
+  border: 0;
+}
+.color-filter button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  font-size: 13px;
+}
+.color-swatch {
+  width: 1em;
+  height: 1em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
 }
 #list {
   max-height: 550px;

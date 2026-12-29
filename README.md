@@ -52,13 +52,13 @@ The menu and the window follow Zotero's language. Other languages fall back to E
 1. Select both PDF attachments in Zotero. If both belong to one item, you can also select that item.
 2. Open **Tools → MarginCarry: transfer PDF annotations…**. Check the item title and file name under **Old PDF** and **New PDF**. If both are the same, MarginCarry shows each item's type and attachment key. For a group transfer, check the group name under **New PDF**. Use the swap button to reverse the direction.
 3. Click **Find proposals**. Every annotation of the old PDF gets an outcome. You can cancel at any time before writing.
-4. Select an annotation in the list and compare the two previews, the quoted text, and the surrounding context. Use the reader buttons to look at either location in context.
-5. Click **Accept proposal** to add it to the set, or **Skip**. When a quote has several possible locations you must choose one yourself.
-6. **Select unique proposals** accepts every proposal that has exactly one well-founded location. It skips proposals for two separate highlights. Choose the location manually to see both highlighted pages.
-7. Check the list under **Selected to write**, click **Apply selected**, and confirm. The confirmation names both attachments for group transfers and transfers between different items. For a group transfer it also names the group, and Zotero attributes the copies to the current user. MarginCarry keeps both records, their attachments, and the source annotations in place. A moved attachment or lost write access stops the transfer before it creates copies.
+4. Leave **All colors** selected or pick a source color such as **Yellow**. Each count includes every original of that color once, even if it has several possible locations, needs two copies, or has no match. Custom colors appear as HEX codes. Switching colors keeps your decisions without analyzing the PDFs again. A new analysis resets the filter and counts.
+5. Select an annotation and compare the previews, quotes, and context. Click **Accept proposal** or **Skip**. For an ambiguous quote, choose a location yourself. Use the reader buttons to inspect either PDF.
+6. Click **Select visible unique proposals** to select just the reliable matches in the filtered list. With **All colors**, **Select unique proposals** works across the whole list. Both commands respect skips and manual choices. Doubtful matches and pairs of highlights separated by a page number still require manual review.
+7. Check the total selected and the number hidden by the filter. **Show all colors** restores the full list. A split highlight counts as one original and two copies. **Apply selected** includes hidden selections, which the confirmation explicitly flags. Cancelling keeps your choices.
 8. **Undo last transfer** moves only that transfer's copies to the Zotero Trash. The copies also disappear from an open reader. If write access has changed or any copy was edited, moved, or deleted, Undo stops and keeps the journal entry. [Screenshot after Undo](docs/images/undo.png)
 
-Copies receive new annotation keys. Existing links in Zotero notes keep opening the original annotations.
+The confirmation names both attachments for group transfers and transfers between different items. For a group transfer it also names the group, and Zotero attributes the copies to the current user. A moved attachment or lost write access stops the transfer before it creates copies. MarginCarry keeps both records, their attachments, and the source annotations in place. Copies receive new annotation keys. Existing links in Zotero notes keep opening the original annotations.
 
 ![A transferred highlight and underline in the Zotero reader](docs/images/reader.png)
 

@@ -2,6 +2,12 @@
 
 Notable changes to MarginCarry are recorded here. Released entries describe the corresponding published artifact; later documentation changes do not create a new release.
 
+## [Unreleased]
+
+### Added
+
+- Filter the review by source color and select unique proposals among visible annotations. Switching colors keeps manual choices and skips. The review counts selected originals, flags hidden selections, and shows the copy count for split highlights. The confirmation includes hidden selections.
+
 ## [0.10.0] - 2026-12-26
 
 ### Added

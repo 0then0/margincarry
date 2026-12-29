@@ -15,11 +15,24 @@ import { PAGE_BREAK } from './text.ts';
 import type { TransferService } from './transfer.ts';
 import type { ZoteroAdapter } from './zotero.ts';
 
+const colorNames = new Map<string, UiKey>([
+  ['#ffd400', 'yellow'],
+  ['#ff6666', 'red'],
+  ['#5fb236', 'green'],
+  ['#2ea8e5', 'blue'],
+  ['#a28ae5', 'purple'],
+  ['#e56eee', 'magenta'],
+  ['#f19837', 'orange'],
+  ['#aaaaaa', 'gray'],
+  ['#000000', 'black'],
+]);
+
 export class TransferWindow {
   private plan: Plan | null = null;
   private controller: AbortController | null = null;
   private readonly accepted = new Map<string, Selection>();
   private readonly skipped = new Set<string>();
+  private colorFilter = '';
   private activeIndex = 0;
   private previewVersion = 0;
   private applying = false;
@@ -71,13 +84,16 @@ export class TransferWindow {
       (id) => !!this.el<HTMLImageElement>(id).src,
     );
   }
-  private copyCount(): number {
-    let count = this.accepted.size;
+  private selectionCounts() {
+    let copies = this.accepted.size;
+    let hidden = 0;
     for (const p of this.plan?.proposals ?? []) {
       const selection = this.accepted.get(p.source.key);
-      if (selection && p.candidates.some((c) => c.id === selection.candidateID && c.split)) count++;
+      if (!selection) continue;
+      if (!this.visible(p)) hidden++;
+      if (p.candidates.some((c) => c.id === selection.candidateID && c.split)) copies++;
     }
-    return count;
+    return { count: this.accepted.size, copies, hidden };
   }
   private sourcePages(p: Proposal): string {
     const first = p.source.pageLabel ?? p.source.position.pageIndex + 1;
@@ -133,13 +149,14 @@ export class TransferWindow {
         this.languageState();
         this.l10n.apply(this.win.document);
         this.renderDirection();
+        this.renderColors();
         this.renderList();
         await this.show();
         this.status(
           this.plan ? this.t('analyzed', { count: this.plan.proposals.length }) : this.t('ready'),
         );
         if (this.plan?.state === 'applied')
-          this.text('apply-result', this.t('applied', { count: this.copyCount() }));
+          this.text('apply-result', this.t('applied', { count: this.selectionCounts().copies }));
       });
     }
     this.choices = await this.adapter.choices(ids);
@@ -171,6 +188,7 @@ export class TransferWindow {
       this.clearPlan();
     };
     for (const id of ['old', 'new']) this.el(id).onchange = () => this.clearPlan();
+    this.el('show-all').onclick = this.handle(() => this.filterByColor(''));
     this.el('accept').onclick = () => this.accept();
     this.el('skip').onclick = () => {
       const p = this.current();
@@ -182,12 +200,12 @@ export class TransferWindow {
     };
     this.el('accept-unique').onclick = () => {
       for (const p of this.plan?.proposals ?? []) {
+        if (!this.visible(p) || this.accepted.has(p.source.key)) continue;
         const c = p.candidates.find((c) => c.id === p.recommendedID);
         if (c && !doubtful(c) && p.status === 'unique candidate' && !this.skipped.has(p.source.key))
           this.accepted.set(p.source.key, { sourceKey: p.source.key, candidateID: c.id });
       }
       this.renderList();
-      this.reviewSet();
       this.status(this.t('uniqueSelected'));
     };
     this.el('apply').onclick = this.handle(() => this.apply());
@@ -246,6 +264,7 @@ export class TransferWindow {
   }
   private lock(value: boolean): void {
     this.applying = value;
+    this.updateCandidateAvailability();
     for (const id of [
       ...locales.map((locale) => `language-${locale}`),
       'old',
@@ -253,11 +272,12 @@ export class TransferWindow {
       'swap',
       'analyze',
       'undo',
+      'color-filter',
+      'show-all',
       'accept-unique',
       'accept',
       'skip',
       'apply',
-      'candidates',
     ])
       this.el<HTMLButtonElement>(id).disabled = value;
     if (!value) {
@@ -266,19 +286,24 @@ export class TransferWindow {
       this.el<HTMLButtonElement>('accept-unique').disabled = !reviewing;
       this.el<HTMLButtonElement>('accept').disabled = !this.canAccept();
       this.el<HTMLButtonElement>('skip').disabled = !reviewing || !this.current();
-      this.el<HTMLSelectElement>('candidates').disabled =
-        !reviewing || !this.current()?.candidates.length;
     }
+  }
+  private updateCandidateAvailability(): void {
+    this.el<HTMLSelectElement>('candidates').disabled =
+      this.applying ||
+      !!this.controller ||
+      this.plan?.state !== 'review' ||
+      !this.current()?.candidates.length;
   }
   private clearPlan(): void {
     this.plan = null;
     this.renderDirection();
     this.accepted.clear();
     this.skipped.clear();
+    this.colorFilter = '';
+    this.renderColors();
     this.previewVersion++;
-    this.el('list').replaceChildren();
-    this.el('review').replaceChildren();
-    this.text('selected-count', this.t('selected', { count: 0 }));
+    this.renderList();
     this.el('detail').hidden = true;
     this.text('apply-result', '');
     this.el('open-result').hidden = true;
@@ -303,6 +328,7 @@ export class TransferWindow {
       if (this.closed) return;
       this.renderDirection();
       this.activeIndex = 0;
+      this.renderColors();
       this.renderList();
       await this.show();
       controller.signal.throwIfAborted();
@@ -329,15 +355,59 @@ export class TransferWindow {
   private current(): Proposal | undefined {
     return this.plan?.proposals[this.activeIndex];
   }
+  private visible(p: Proposal): boolean {
+    return !this.colorFilter || p.source.color.toLowerCase() === this.colorFilter;
+  }
+  private renderColors(): void {
+    const filter = this.el('color-filter');
+    filter.replaceChildren();
+    filter.hidden = !this.plan;
+    if (!this.plan) return;
+    const counts = new Map([['', this.plan.proposals.length]]);
+    for (const p of this.plan.proposals) {
+      const color = p.source.color.toLowerCase();
+      counts.set(color, (counts.get(color) ?? 0) + 1);
+    }
+    for (const [color, count] of counts) {
+      const button = this.win.document.createElement('button');
+      button.value = color;
+      const name = color ? colorNames.get(color) : 'allColors';
+      button.textContent = `${name ? this.t(name) : color.toUpperCase()} (${count})`;
+      if (color) {
+        const swatch = this.win.document.createElement('span');
+        swatch.className = 'color-swatch';
+        swatch.style.backgroundColor = color;
+        button.append(swatch);
+      }
+      button.onclick = this.handle(() => this.filterByColor(color));
+      filter.append(button);
+    }
+  }
+  private async filterByColor(color: string): Promise<void> {
+    if (!this.plan || this.applying || this.controller || color === this.colorFilter) return;
+    this.colorFilter = color;
+    const current = this.current();
+    const changeRow = current && !this.visible(current);
+    if (changeRow) this.activeIndex = this.plan.proposals.findIndex((p) => this.visible(p));
+    this.renderList();
+    if (changeRow) await this.show();
+  }
   private chosen(): Candidate | undefined {
     return this.current()?.candidates.find(
       (c) => c.id === this.el<HTMLSelectElement>('candidates').value,
     );
   }
   private renderList(): void {
+    for (const button of this.el('color-filter').children)
+      button.setAttribute(
+        'aria-pressed',
+        String((button as HTMLButtonElement).value === this.colorFilter),
+      );
+    this.text('accept-unique', this.t(this.colorFilter ? 'uniqueVisible' : 'unique'));
     const list = this.el('list');
     list.replaceChildren();
     for (const [index, p] of (this.plan?.proposals ?? []).entries()) {
+      if (!this.visible(p)) continue;
       const button = this.win.document.createElement('button');
       button.className = 'annotation-row';
       button.setAttribute('aria-current', String(index === this.activeIndex));
@@ -383,7 +453,13 @@ export class TransferWindow {
       line.append(remove);
       review.append(line);
     }
-    this.text('selected-count', this.t('selected', { count: this.copyCount() }));
+    const counts = this.selectionCounts();
+    const selected = this.t(counts.count === counts.copies ? 'selected' : 'selectedSplit', counts);
+    this.text(
+      'selected-count',
+      this.colorFilter ? `${selected} · ${this.t('hiddenSelected', counts)}` : selected,
+    );
+    this.el('show-all').hidden = !counts.hidden;
     this.el<HTMLButtonElement>('apply').disabled =
       this.applying || !this.accepted.size || this.plan?.state !== 'review';
   }
@@ -413,6 +489,7 @@ export class TransferWindow {
       this.t('outcome', { status: this.t(p.status), reason: this.l10n.message(p.reason) }),
     );
     const select = this.el<HTMLSelectElement>('candidates');
+    this.updateCandidateAvailability();
     select.replaceChildren();
     // Nothing doubtful or ambiguous is ever preselected.
     const mustChoose =
@@ -573,8 +650,11 @@ export class TransferWindow {
     this.next();
   }
   private next(): void {
-    if (this.activeIndex + 1 < (this.plan?.proposals.length ?? 0)) {
-      this.activeIndex++;
+    const next = this.plan?.proposals.findIndex(
+      (p, index) => index > this.activeIndex && this.visible(p),
+    );
+    if (next !== undefined && next >= 0) {
+      this.activeIndex = next;
       this.renderList();
       void this.show().catch((e) => this.status(String(e)));
     }
@@ -585,8 +665,9 @@ export class TransferWindow {
     const selections = [...this.accepted.values()];
     const { source, target } = this.plan;
     const pair = [source, target];
-    const count = this.copyCount();
-    const prompt =
+    const counts = this.selectionCounts();
+    const { count } = counts;
+    let prompt =
       !target.groupName && source.parentID === target.parentID
         ? this.t('applyConfirm', { count, title: target.title })
         : this.t(target.groupName ? 'applyConfirmInGroup' : 'applyConfirmBetweenItems', {
@@ -595,6 +676,8 @@ export class TransferWindow {
             target: this.pdfLabel(target, pair),
             group: target.groupName ?? '',
           });
+    if (counts.copies !== count) prompt += `\n\n${this.t('selectedSplit', counts)}`;
+    if (counts.hidden) prompt += `\n\n${this.t('confirmHidden', counts)}`;
     if (!this.win.confirm(prompt)) return;
     this.lock(true);
     this.status(this.t('writing'));

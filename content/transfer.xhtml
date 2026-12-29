@@ -21,7 +21,11 @@
 <p id="status" role="status" aria-live="polite" data-l10n="preparing">Preparing…</p>
 <main>
   <aside>
-    <div class="aside-head"><h2 data-l10n="annotations">Annotations</h2><button id="accept-unique" disabled="disabled" data-l10n="unique">Select unique proposals</button></div>
+    <div class="aside-head">
+      <h2 data-l10n="annotations">Annotations</h2>
+      <fieldset id="color-filter" class="color-filter" hidden="hidden" aria-label="Source color" data-l10n-aria-label="sourceColor"></fieldset>
+      <button id="accept-unique" disabled="disabled" data-l10n="unique">Select unique proposals</button>
+    </div>
     <nav id="list" aria-label="Source annotations" data-l10n-aria-label="sourceList"></nav>
   </aside>
   <section class="detail" id="detail" hidden="hidden">
@@ -38,7 +42,12 @@
   </section>
 </main>
 <footer>
-  <div class="review-header"><h2 id="selected-count">Selected to write: 0</h2><button id="apply" class="primary" disabled="disabled" data-l10n="apply">Apply selected</button><button id="undo" data-l10n="undo">Undo last transfer</button></div>
+  <div class="review-header">
+    <h2 id="selected-count" aria-live="polite">Selected to write: 0</h2>
+    <button id="show-all" hidden="hidden" data-l10n="showAll">Show all colors</button>
+    <button id="apply" class="primary" disabled="disabled" data-l10n="apply">Apply selected</button>
+    <button id="undo" data-l10n="undo">Undo last transfer</button>
+  </div>
   <ul id="review" aria-label="Specific selected transfers" data-l10n-aria-label="review"></ul><p id="apply-result"></p><button id="open-result" hidden="hidden" data-l10n="openResult">Open created annotation</button>
   <p class="muted" data-l10n="links">Copies receive new IDs. Existing note links continue to open the original annotations.</p>
   <p id="cross-item-note-copy" class="muted" hidden="hidden" data-l10n="crossItemNoteCopy">After transferring annotations, select a child note of the source item and use the MarginCarry note copy command in Tools.</p>

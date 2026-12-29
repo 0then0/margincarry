@@ -15,6 +15,7 @@ class Element {
   hidden = false;
   selectedIndex = 0;
   src = '';
+  style = { backgroundColor: '' };
   children: Element[] = [];
   dataset: Record<string, string> = {};
   attributes = new Map<string, string>();
@@ -223,6 +224,7 @@ interface Scenario {
   old: string | string[];
   new: string | string[];
   quotes: string[];
+  colors?: string[];
   /** Source positions, when a quote is not simply found on the first old page. */
   positions?: Position[];
   /** Index of a new page that the host returned only partly. */
@@ -320,7 +322,7 @@ async function fixture(locale: Locale = 'en', scenario?: Scenario) {
         type: 'highlight',
         text: quote,
         comment: '',
-        color: '#ffd400',
+        color: scenario?.colors?.[i] ?? '#ffd400',
         tags: [],
         position: scenario?.positions?.[i] ?? {
           pageIndex: 0,
@@ -354,12 +356,16 @@ async function fixture(locale: Locale = 'en', scenario?: Scenario) {
   const started = new Promise<void>((r) => {
     entered = r;
   });
+  const extractions: number[] = [];
   const adapter = {
     locale: () => locale,
     choices: async () => [source, target],
     controller: () => new AbortController(),
     pair: async () => [source, target],
-    pages: async (id: number) => (id === 1 ? oldPages : newPages),
+    pages: async (id: number) => {
+      extractions.push(id);
+      return id === 1 ? oldPages : newPages;
+    },
     snapshot: async (id: number) => (id === 1 ? source : target),
     yield: async () => {},
     log() {},
@@ -395,6 +401,9 @@ async function fixture(locale: Locale = 'en', scenario?: Scenario) {
   };
   return {
     el,
+    source,
+    extractions,
+    color: (value: string) => el('color-filter').children.find((b) => b.value === value)!,
     document,
     started,
     release,
@@ -516,6 +525,128 @@ const mixed: Scenario = {
   new: 'see 41.03 and concatenate and cannot',
   quotes: ['see', '41.0', 'cat', 'not'],
 };
+
+test('colors count sources once, refresh the first visible preview and reset on reanalysis', async () => {
+  const { el, color, release, until, source, previews, extractions } = await fixture('ru', {
+    old: 'blue repeat missing cat sample',
+    new: 'blue repeat repeat concatenate sample',
+    quotes: ['blue', 'repeat', 'missing', 'cat', 'sample'],
+    colors: ['#2ea8e5', '#ffd400', '#FFD400', '#ffd400', '#aBc123'],
+  });
+  release();
+  el('analyze').onclick!();
+  await until(() => el('cancel').disabled);
+  const labels = () => el('color-filter').children.map((b) => b.textContent);
+  assert.deepEqual(labels(), ['Все цвета (5)', 'Синий (1)', 'Жёлтый (3)', '#ABC123 (1)']);
+  assert.equal(color('').getAttribute('aria-pressed'), 'true');
+  assert.equal(color('#abc123').children[0]!.style.backgroundColor, '#abc123');
+  color('#ffd400').onclick!();
+  assert.equal(el('accept-unique').textContent, 'Выбрать однозначные среди видимых');
+  assert.deepEqual(
+    el('list').children.map((r) => r.children[0]!.textContent),
+    ['repeat', 'missing', 'cat'],
+  );
+  assert.equal(el('list').children[0]!.getAttribute('aria-current'), 'true');
+  assert.equal(el('source-text').textContent, 'repeat');
+  assert.equal(el('candidates').children.length, 3);
+  assert.equal(el('target-preview').src, '');
+  el('accept-unique').onclick!();
+  assert.equal(el('apply').disabled, true);
+  color('#abc123').onclick!();
+  await until(() => !!el('target-preview').src);
+  assert.equal(el('source-text').textContent, 'sample');
+  assert.deepEqual(previews.at(-2), [1, source.annotations[4]!.position]);
+  assert.match(el('target-context').textContent, /【sample】/);
+  assert.deepEqual(extractions, [1, 2]);
+  el('accept').onclick!();
+  source.annotations.pop();
+  el('analyze').onclick!();
+  await until(() => el('cancel').disabled);
+  assert.deepEqual(labels(), ['Все цвета (4)', 'Синий (1)', 'Жёлтый (3)']);
+  assert.equal(color('').getAttribute('aria-pressed'), 'true');
+  assert.equal(el('accept-unique').textContent, 'Выбрать однозначные');
+  assert.equal(el('list').children.length, 4);
+  assert.equal(el('apply').disabled, true);
+  assert.equal(el('show-all').hidden, true);
+});
+
+test('switching from a missing result to another color enables manual candidate selection', async () => {
+  const { el, color, release, until, applied } = await fixture('en', {
+    old: 'missing repeat',
+    new: 'repeat new repeat',
+    quotes: ['missing', 'repeat'],
+    colors: ['#2ea8e5', '#ffd400'],
+  });
+  release();
+  el('analyze').onclick!();
+  await until(() => el('cancel').disabled);
+  const candidates = el('candidates');
+  assert.equal(candidates.disabled, true);
+  color('#ffd400').onclick!();
+  assert.equal(candidates.disabled, false);
+  assert.equal(candidates.value, '');
+  assert.equal(el('accept').disabled, true);
+  candidates.value = candidates.children[2]!.value;
+  candidates.onchange!();
+  await until(() => !el('accept').disabled);
+  el('accept').onclick!();
+  color('#2ea8e5').onclick!();
+  assert.equal(candidates.disabled, true);
+  el('apply').onclick!();
+  await until(() => applied.length === 1);
+  assert.deepEqual(applied[0], [{ sourceKey: 'ANN1', candidateID: '0:11:17' }]);
+});
+
+test('filtered bulk selection respects skips, manual choices and cancellation in a group', async () => {
+  const { el, color, release, until, applied, confirmation, confirmations } = await fixture('en', {
+    old: 'skip blue take repeat',
+    new: 'skip blue take repeat repeat',
+    quotes: ['skip', 'blue', 'take', 'repeat'],
+    colors: ['#ffd400', '#2ea8e5', '#ffd400', '#2ea8e5'],
+    groupName: 'Team',
+    betweenItems: true,
+  });
+  release();
+  el('analyze').onclick!();
+  await until(() => el('cancel').disabled);
+  color('#ffd400').onclick!();
+  el('skip').onclick!();
+  assert.equal(el('source-text').textContent, 'take');
+  color('#2ea8e5').onclick!();
+  el('accept').onclick!();
+  assert.equal(el('source-text').textContent, 'repeat');
+  const choice = el('candidates').children[2]!.value;
+  el('candidates').value = choice;
+  el('candidates').onchange!();
+  el('accept').onclick!();
+  color('#ffd400').onclick!();
+  el('accept-unique').onclick!();
+  assert.match(el('list').children[0]!.children[1]!.textContent, /^Skipped/);
+  assert.equal(el('selected-count').textContent, 'Selected to write: 3 · Hidden by filter: 2');
+  assert.equal(el('show-all').hidden, false);
+  el('show-all').onclick!();
+  assert.equal(el('list').children.length, 4);
+  assert.equal(el('show-all').hidden, true);
+  el('list').children[3]!.onclick!();
+  assert.equal(el('candidates').value, choice);
+  color('#ffd400').onclick!();
+  confirmation.accepted = false;
+  el('apply').onclick!();
+  await until(() => confirmations.length === 1);
+  assert.match(confirmations[0]!, /group “Team”/);
+  assert.match(confirmations[0]!, /hidden by the filter will also be transferred \(2\)/);
+  assert.deepEqual(applied, []);
+  assert.equal(el('review').children.length, 3);
+  confirmation.accepted = true;
+  el('apply').onclick!();
+  await until(() => applied.length === 1);
+  assert.deepEqual(applied[0], [
+    { sourceKey: 'ANN1', candidateID: '0:5:9' },
+    { sourceKey: 'ANN3', candidateID: choice },
+    { sourceKey: 'ANN2', candidateID: '0:10:14' },
+  ]);
+});
+
 for (const locale of locales) {
   test(`mass selection skips doubtful word and number matches; manual choice still applies (${locale})`, async () => {
     const { el, release, until, applied } = await fixture(locale, mixed);
@@ -827,15 +958,18 @@ test('a candidate whose second page was only partly extracted cannot be accepted
 });
 
 test('numbered gap preview requires a fresh manual choice and counts both copies', async () => {
-  const { el, release, until, applied, confirmations } = await fixture('en', {
-    old: 'alpha beta',
+  const { el, color, release, until, applied, confirmations } = await fixture('en', {
+    old: 'alpha beta missing',
     new: ['alpha\n1', 'beta\n2'],
-    quotes: ['alpha beta'],
+    quotes: ['alpha beta', 'missing'],
+    colors: ['#ffd400', '#2ea8e5'],
     footers: true,
   });
   release();
   el('analyze').onclick!();
   await until(() => el('cancel').disabled);
+  assert.equal(color('#ffd400').textContent, 'Yellow (1)');
+  color('#ffd400').onclick!();
   assert.equal(el('candidates').value, '');
   assert.equal(el('accept').disabled, true);
   const choice = el('candidates').children[1]!.value;
@@ -852,16 +986,25 @@ test('numbered gap preview requires a fresh manual choice and counts both copies
   el('accept-unique').onclick!();
   assert.equal(el('apply').disabled, true);
   el('accept').onclick!();
-  assert.equal(el('selected-count').textContent, 'Selected to write: 2');
+  assert.equal(
+    el('selected-count').textContent,
+    'Selected originals: 1 · Copies: 2 · Hidden by filter: 0',
+  );
   el('candidates').value = '';
   el('candidates').onchange!();
   assert.equal(el('apply').disabled, true);
   assert.equal(el('split-info').hidden, true);
   await choose();
   el('accept').onclick!();
+  color('#2ea8e5').onclick!();
+  assert.equal(
+    el('selected-count').textContent,
+    'Selected originals: 1 · Copies: 2 · Hidden by filter: 1',
+  );
   el('apply').onclick!();
   await until(() => applied.length === 1);
-  assert.match(confirmations[0]!, /Apply 2/);
+  assert.match(confirmations[0]!, /Selected originals: 1 · Copies: 2/);
+  assert.match(confirmations[0]!, /hidden by the filter will also be transferred \(1\)/);
   assert.deepEqual(applied[0], [
     { sourceKey: 'ANN0', candidateID: choice, manuallyConfirmed: true },
   ]);

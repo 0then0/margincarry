@@ -62,9 +62,16 @@ test('every language has a native name and the same keys and parameters as Engli
 
 test('other languages are real translations, not copied English', () => {
   for (const locale of others) {
+    // Both color names have the same spelling in French and English.
+    const sharedColors = locale === 'fr' ? { orange: 'Orange', magenta: 'Magenta' } : {};
+    for (const [key, name] of Object.entries(sharedColors))
+      assert.equal(resources[locale].ui[key as keyof typeof ui], name);
     const same = (Object.keys(ui) as (keyof typeof ui)[]).filter(
       (key) =>
-        !/^type[A-Z]/.test(key) && key !== 'outcome' && resources[locale].ui[key] === ui[key],
+        !/^type[A-Z]/.test(key) &&
+        key !== 'outcome' &&
+        !(key in sharedColors) &&
+        resources[locale].ui[key] === ui[key],
     );
     assert.ok(same.length <= 6, `${locale}: ${same.join(', ')}`);
     const untranslated = messages.filter((m) => resources[locale].messages[m] === m);
